@@ -3,7 +3,7 @@ import { icon } from '../ui/icons.js';
 import { escapeHtml as e, num } from '../utils/format.js';
 import { FIELDS, LBL, ORG, OBYID, IDX_DESC, FLOCS, PUNTOS } from '../models/bio/filamentos.js';
 import { puntuar, nFilled, confianza, MIN_PARAMS } from '../models/bio/identificacion.js';
-import { MF_GROUPS, MF, AB_LBL, AB_TXT, ciliadosMl } from '../models/bio/microfauna.js';
+import { MF_GROUPS, MF, AB_LBL, AB_TXT, ciliadosMl, mensajes } from '../models/bio/microfauna.js';
 import { MA_SECS, ivfDesdeV30, factorDilucion, nMacro } from '../models/bio/macroscopia.js';
 import { NCOL } from '../models/bio/registro.js';
 import { iconoMicrofauna } from '../ui/bioEsquemas.js';
@@ -181,7 +181,7 @@ export class BioAnalisisView extends View {
     if (!box) return;
     if (!d) { box.innerHTML = '<span class="nota-mini">Marca la abundancia de los organismos observados para obtener el diagnóstico.</span>'; return; }
     box.innerHTML = `<div class="chips" style="margin-bottom:8px">${d.cal ? `<span class="tag ${LVL[d.calLvl]} plain">Calidad: ${e(d.cal)}</span>` : ''}<span class="chip">${d.riq} ${d.riq === 1 ? 'taxón' : 'taxones'} de ciliados</span>${d.fmInd ? `<span class="chip">F/M ${({ a: 'alta', m: 'media', b: 'baja' })[d.fmInd]}</span>` : ''}</div>`
-      + d.msgs.map(([l, t]) => alertaHtml([LVL[l], e(t)])).join('');
+      + mensajes(d).map(([l, t]) => alertaHtml([LVL[l], e(t)])).join('');
   }
 
   /* ── Pestaña Macroscopía ──────────────────────────────── */

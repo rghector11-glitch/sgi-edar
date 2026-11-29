@@ -1,6 +1,6 @@
 import { OBYID, OLD_GEN, IDX_DESC } from './filamentos.js';
 import { filamentosDeColumnas } from './identificacion.js';
-import { diagnosticoMicrofauna } from './microfauna.js';
+import { diagnosticoMicrofauna, mensajes } from './microfauna.js';
 import { MA_FIELDS } from './macroscopia.js';
 import { isoDate } from '../../utils/format.js';
 
@@ -108,7 +108,7 @@ export function alertasHistorial(R) {
   const md = u.microfauna?.diag;
   if (md) {
     if (md.cal) a.push([md.calLvl === 'g' ? 'ok' : md.calLvl === 'a' ? 'warn' : 'bad', `Microfauna: calidad estimada <b>${md.cal.toLowerCase()}</b> · ${md.riq} taxones de ciliados.`]);
-    (md.msgs || []).filter((m) => m[0] === 'r').forEach((m) => a.push(['bad', m[1]]));
+    mensajes(md).filter((m) => m[0] === 'r').forEach((m) => a.push(['bad', m[1]]));
   }
   const c = [...new Set((u.filamentos || []).flatMap((f) => f.causas || []))];
   if (c.length) a.push(['warn', `Causas probables según los filamentos identificados: <b>${c.join(', ')}</b>.`]);

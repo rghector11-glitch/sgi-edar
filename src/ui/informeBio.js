@@ -1,5 +1,5 @@
 import { FIELDS, LBL, IDX_DESC } from '../models/bio/filamentos.js';
-import { MF_GROUPS, MF, AB_LBL, diagnosticoMicrofauna } from '../models/bio/microfauna.js';
+import { MF_GROUPS, MF, AB_LBL, diagnosticoMicrofauna, mensajes } from '../models/bio/microfauna.js';
 import { MA_SECS, ivfDesdeV30, factorDilucion } from '../models/bio/macroscopia.js';
 import { escapeHtml as e, fechaCorta } from '../utils/format.js';
 
@@ -76,7 +76,7 @@ function informeHtml(r, fotos, { instalacion, appName }) {
       <p class="resumen">${d?.cal ? `<span class="badge ${LV[d.calLvl]}">Calidad estimada: ${e(d.cal)}</span>` : ''} Taxones de ciliados: <b>${d ? d.riq : '—'}</b>${d?.indml != null ? ` · Ciliados: <b>${d.indml.toLocaleString('es-ES')} ind/ml</b>` : ''}</p>
       <table><thead><tr><th style="width:26%">Grupo</th><th>Organismos observados (+ escaso · ++ frecuente · +++ abundante · D dominante)</th></tr></thead><tbody>
       ${MF_GROUPS.map((G) => { const t = MF.filter((x) => x.g === G.id && mf.items[x.id] > 0); return t.length ? `<tr><td class="l">${G.n}</td><td>${t.map((x) => `${e(x.n)} <b>${AB_LBL[mf.items[x.id]]}</b>`).join(' · ')}</td></tr>` : ''; }).join('')}</tbody></table>
-      ${d ? d.msgs.map(([l, t]) => `<div class="box ${LV[l]}">${e(t)}</div>`).join('') : ''}`;
+      ${d ? mensajes(d).map(([l, t]) => `<div class="box ${LV[l]}">${e(t)}</div>`).join('') : ''}`;
   }
 
   const fMic = fotos.micro || [];

@@ -79,7 +79,9 @@ export function ciliadosMl(cont) {
  * Diagnóstico de bioindicación.
  * @param {{items:Object<string,number>, cont:{n,gotas}}} mf
  * @param {{fm?:number}} ctx  F/M anotada en la cabecera (para contrastar)
- * @returns {null | {cal, calLvl:'g'|'a'|'r', qi, riq, indml, fmInd, dom, msgs:[lvl,txt][], n}}
+ * Los mensajes se devuelven como objetos { n: nivel, t: texto }: Firestore no
+ * admite listas dentro de listas.
+ * @returns {null | {cal, calLvl:'g'|'a'|'r', qi, riq, indml, fmInd, dom, msgs:{n,t}[], n}}
  */
 export function diagnosticoMicrofauna(mf, ctx = {}) {
   const it = (mf && mf.items) || {};
@@ -148,5 +150,10 @@ export function diagnosticoMicrofauna(mf, ctx = {}) {
   if (cal && dom === 'met' && qi >= 3) cal = ['Moderada', 'a'];
   if (cal && dom === 'small') cal = ['Mala', 'r'];
   if (cal && tox) cal = ['Mala (posible tóxico)', 'r'];
-  return { cal: cal ? cal[0] : null, calLvl: cal ? cal[1] : null, qi: qi != null ? +qi.toFixed(2) : null, riq, indml, fmInd, dom, msgs: M, n: pres.length };
+  return { cal: cal ? cal[0] : null, calLvl: cal ? cal[1] : null, qi: qi != null ? +qi.toFixed(2) : null, riq, indml, fmInd, dom, msgs: M.map(([n, t]) => ({ n, t })), n: pres.length };
+}
+
+/** Mensajes del diagnóstico como pares [nivel, texto] (admite registros antiguos). */
+export function mensajes(d) {
+  return (d?.msgs || []).map((m) => (Array.isArray(m) ? m : [m.n, m.t]));
 }

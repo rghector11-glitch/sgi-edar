@@ -40,6 +40,7 @@ export class DemoDb {
   }
 
   async set(path, data, { merge = false } = {}) {
+    validar(data, path);
     const [col, id] = this.#split(path);
     const c = this.#col(col);
     c[id] = merge ? deepMerge(c[id] || {}, data) : structuredClone(data);
@@ -47,6 +48,7 @@ export class DemoDb {
   }
 
   async add(col, data) {
+    validar(data, col);
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     this.#col(col)[id] = structuredClone(data);
     this.#save();
@@ -54,6 +56,7 @@ export class DemoDb {
   }
 
   async update(path, data) {
+    validar(data, path);
     const [col, id] = this.#split(path);
     const c = this.#col(col);
     if (!c[id]) throw Object.assign(new Error('No existe el documento'), { code: 'not-found' });
@@ -103,6 +106,18 @@ export class DemoDb {
     }
     return limit ? rows.slice(0, limit) : rows;
   }
+}
+
+/** Igual que Firestore: no se admiten listas dentro de listas ni valores undefined. */
+function validar(data, ruta) {
+  const mirar = (v, dentroDeLista) => {
+    if (v === undefined) throw Object.assign(new Error(`Valor «undefined» no admitido (${ruta})`), { code: 'invalid-argument' });
+    if (Array.isArray(v)) {
+      if (dentroDeLista) throw Object.assign(new Error(`Nested arrays are not supported (${ruta})`), { code: 'invalid-argument' });
+      v.forEach((x) => mirar(x, true));
+    } else if (v && typeof v === 'object') Object.values(v).forEach((x) => mirar(x, false));
+  };
+  mirar(data, false);
 }
 
 function cmp(a, op, b) {
