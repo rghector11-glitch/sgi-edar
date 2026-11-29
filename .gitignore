@@ -1,0 +1,30 @@
+# ── Secretos y configuración local ──────────────────────────
+# Nunca subir a GitHub: claves de Firebase, contraseñas, tokens
+.env
+.env.*
+!.env.example
+*.local
+serviceAccount*.json
+firebase-adminsdk*.json
+*-credentials.json
+
+# ── Dependencias y compilación ──────────────────────────────
+node_modules/
+dist/
+.vite/
+
+# ── Firebase CLI ─────────────────────────────────────────────
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# ── Registros y sistema ──────────────────────────────────────
+npm-debug.log*
+yarn-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

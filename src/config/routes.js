@@ -1,0 +1,36 @@
+import { PanelController } from '../controllers/PanelController.js';
+import { AnaliticasController } from '../controllers/AnaliticasController.js';
+import { TareasController } from '../controllers/TareasController.js';
+import { NoConformidadesController } from '../controllers/NoConformidadesController.js';
+import { ModulosController } from '../controllers/ModulosController.js';
+import { UsuariosController } from '../controllers/UsuariosController.js';
+import { AccesosController } from '../controllers/AccesosController.js';
+import { AjustesController } from '../controllers/AjustesController.js';
+
+/**
+ * Rutas de la aplicación. Añadir una sección nueva =
+ *   1) crear Modelo + Vista + Controlador
+ *   2) añadir una línea aquí (y su permiso en app.config.js)
+ */
+export const ROUTES = [
+  { id: 'panel',      path: '/panel',            controller: PanelController,           permiso: 'panel.ver',          titulo: 'Panel de control',   icono: 'panel',   grupo: 'General' },
+  { id: 'analiticas', path: '/analiticas',       controller: AnaliticasController,      permiso: 'analiticas.ver',     titulo: 'Control de calidad', icono: 'flask',   grupo: 'Calidad' },
+  { id: 'nc',         path: '/no-conformidades', controller: NoConformidadesController, permiso: 'nc.ver',             titulo: 'No conformidades',   icono: 'alert',   grupo: 'Calidad' },
+  { id: 'tareas',     path: '/tareas',           controller: TareasController,          permiso: 'tareas.ver',         titulo: 'Tareas',             icono: 'tasks',   grupo: 'Operación' },
+  { id: 'modulos',    path: '/modulos',          controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulos técnicos',   icono: 'modules', grupo: 'Operación' },
+  { id: 'modulo',     path: '/modulos/:archivo', controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulo',             icono: 'modules', grupo: 'Operación', oculto: true },
+  { id: 'usuarios',   path: '/usuarios',         controller: UsuariosController,        permiso: 'usuarios.gestionar', titulo: 'Usuarios',           icono: 'users',   grupo: 'Administración' },
+  { id: 'accesos',    path: '/accesos',          controller: AccesosController,         permiso: 'accesos.ver',        titulo: 'Registro de accesos', icono: 'log',    grupo: 'Administración' },
+  { id: 'ajustes',    path: '/ajustes',          controller: AjustesController,         permiso: 'ajustes.gestionar',  titulo: 'Ajustes',            icono: 'settings', grupo: 'Administración' },
+];
+
+/** Menú agrupado, filtrado por los permisos del usuario. */
+export function menuPara(session) {
+  const grupos = [];
+  ROUTES.filter((r) => !r.oculto && session.can(r.permiso)).forEach((r) => {
+    let g = grupos.find((x) => x.titulo === r.grupo);
+    if (!g) grupos.push((g = { titulo: r.grupo, items: [] }));
+    g.items.push(r);
+  });
+  return grupos;
+}

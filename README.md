@@ -1,0 +1,106 @@
+# SGI EDAR · Sistema de gestión de calidad para depuradoras
+
+Aplicación web (PWA) para el seguimiento de la calidad de una EDAR:
+analíticas diarias con control automático frente al RD 509/1996, tareas,
+no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técnicos.
+
+- **Arquitectura MVC** en JavaScript moderno (sin framework), compilada con Vite.
+- **Firebase**: Authentication (correo + contraseña) y Cloud Firestore.
+- **Roles**: administrador, supervisor y operador.
+- **Marca blanca**: nombre de la instalación, líneas y límites configurables.
+- **Modo demostración**: sin `.env` funciona con datos de ejemplo en el navegador.
+
+---
+
+## 1. Probarla en tu ordenador
+
+Necesitas [Node.js 20 o superior](https://nodejs.org).
+
+```bash
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173. Sin `.env` arranca en **modo demostración**:
+`admin@demo.es`, `supervisor@demo.es`, `operador@demo.es` — contraseña `demo1234`.
+
+## 2. Conectar con Firebase
+
+1. Crea un proyecto en https://console.firebase.google.com
+2. **Authentication → Método de acceso →** activa *Correo electrónico/contraseña*.
+3. **Firestore Database → Crear base de datos** (modo producción, región `europe-west1`).
+4. **Configuración del proyecto → Tus apps → Web (</>)** → registra la app y copia la configuración.
+5. Copia `.env.example` como `.env` y rellena los valores. **El `.env` no se sube a GitHub** (está en `.gitignore`).
+6. Publica las reglas de seguridad y el índice:
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   firebase use --add          # elige tu proyecto
+   firebase deploy --only firestore
+   ```
+7. `npm run dev` → aparece el **asistente de primera instalación**: crea el administrador.
+
+## 3. Publicar en GitHub Pages
+
+1. Sube el proyecto a un repositorio de GitHub (rama `main`).
+2. **Settings → Secrets and variables → Actions → New repository secret**: crea uno por cada
+   variable del `.env` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, …).
+3. **Settings → Pages → Source: GitHub Actions**.
+4. Cada `git push` a `main` compila y publica en `https://<usuario>.github.io/<repositorio>/`.
+5. En Firebase → **Authentication → Configuración → Dominios autorizados**, añade `<usuario>.github.io`.
+
+## 4. Roles y permisos
+
+| Acción | Operador | Supervisor | Admin |
+|---|:-:|:-:|:-:|
+| Ver panel, analíticas, tareas, NC y módulos | ✓ | ✓ | ✓ |
+| Registrar analíticas (y corregir las suyas sin validar) | ✓ | ✓ | ✓ |
+| Validar / editar cualquier analítica | | ✓ | ✓ |
+| Completar sus tareas | ✓ | ✓ | ✓ |
+| Crear, asignar y borrar tareas | | ✓ | ✓ |
+| Abrir no conformidades | ✓ | ✓ | ✓ |
+| Analizar, tratar y cerrar no conformidades | | ✓ | ✓ |
+| Ver registro de accesos | | ✓ | ✓ |
+| Usuarios, límites, líneas y ajustes · borrar analíticas | | | ✓ |
+
+La interfaz oculta lo que cada rol no puede hacer, pero **la seguridad real está en
+`firestore.rules`**: aunque alguien manipule la web, Firebase rechaza la operación.
+Los permisos de pantalla están en `src/config/app.config.js` (`PERMISOS`).
+
+## 5. Estructura (MVC)
+
+```
+src/
+├─ main.js                 Arranque: servicios → sesión → login o aplicación
+├─ config/                 app.config.js (roles, permisos, parámetros, módulos), routes.js, firebase.config.js
+├─ core/                   Base MVC: Model, View, Controller, Router, Session, EventBus
+├─ services/               Capa de datos intercambiable: Firestore o demo (misma interfaz)
+├─ models/                 Datos y reglas de negocio (calidad.js = evaluación RD 509/1996)
+├─ views/                  Solo HTML y eventos de usuario
+├─ controllers/            Une vista y modelo, comprueba permisos
+├─ ui/                     Componentes: iconos, modal, avisos, gráficos
+└─ styles/                 tokens.css (colores de marca), base, layout, components
+public/
+├─ modulos/                HTML de los módulos técnicos del SGI anterior
+├─ icons/, manifest.webmanifest, sw.js (PWA)
+firestore.rules            Seguridad por rol
+.github/workflows/         Publicación automática en GitHub Pages
+```
+
+**Añadir una sección nueva:** crea `models/XModel.js`, `views/XView.js`,
+`controllers/XController.js`, añade la ruta en `config/routes.js` y su permiso en
+`config/app.config.js` (y en `firestore.rules` si usa una colección nueva).
+
+**Cambiar la marca para otro cliente:** colores en `src/styles/tokens.css`,
+nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
+
+## 6. Colecciones de Firestore
+
+| Colección | Documento | Contenido |
+|---|---|---|
+| `config` | `publico`, `instalacion` | Nombre, líneas, límites de vertido |
+| `usuarios` | `{uid}` | nombre, email, rol, activo |
+| `analiticas` | `{linea}_{AAAA-MM-DD}` | entrada, salida, extra, caudal, firma y validación |
+| `tareas` | auto | título, asignado, prioridad, vence, estado |
+| `no_conformidades` | auto | código NC-AAAA-NNN, causa, acción, eficacia, historial |
+| `accesos` | auto | quién, cuándo, dispositivo (solo añadir) |

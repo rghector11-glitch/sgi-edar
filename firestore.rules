@@ -1,0 +1,112 @@
+rules_version = '2';
+
+// ═══════════════════════════════════════════════════════════════════
+//  SGI EDAR · Reglas de seguridad de Cloud Firestore
+//  Aquí está la seguridad REAL de la aplicación: aunque alguien
+//  manipule la web, Firebase solo permite lo que dicen estas reglas.
+//  Publicar:  firebase deploy --only firestore
+// ═══════════════════════════════════════════════════════════════════
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Utilidades ────────────────────────────────────────────────
+    function rutaUsuario(uid) { return /databases/$(database)/documents/usuarios/$(uid); }
+    function rutaPublico() { return /databases/$(database)/documents/config/publico; }
+    function logueado() { return request.auth != null; }
+    function perfil() { return get(rutaUsuario(request.auth.uid)).data; }
+    function activo() {
+      return logueado()
+        && exists(rutaUsuario(request.auth.uid))
+        && perfil().activo == true;
+    }
+    function esAdmin() { return activo() && perfil().rol == 'admin'; }
+    function esSupervisor() { return activo() && perfil().rol in ['admin', 'supervisor']; }
+    function instalada() { return exists(rutaPublico()); }
+    function firmaPropia(campo) { return request.resource.data[campo].uid == request.auth.uid; }
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+    // Instalación inicial: el primer usuario se da de alta como admin
+    // en la misma operación (batch) que crea la configuración.
+    function instalandoComoAdmin() {
+      return logueado() && !instalada()
+        && getAfter(rutaUsuario(request.auth.uid)).data.rol == 'admin'
+        && existsAfter(rutaPublico());
+    }
+
+    // ── Configuración ─────────────────────────────────────────────
+    match /config/publico {
+      allow read: if true; // solo nombre e "instalada" (pantalla de acceso)
+      allow create: if instalandoComoAdmin();
+      allow update: if esAdmin();
+    }
+    match /config/instalacion {
+      allow read: if activo();
+      allow create: if instalandoComoAdmin();
+      allow update: if esAdmin();
+    }
+
+    // ── Usuarios (perfil y rol; la contraseña la guarda Firebase Auth) ──
+    match /usuarios/{uid} {
+      allow get: if logueado() && (request.auth.uid == uid || esSupervisor());
+      allow list: if esSupervisor();
+      allow create: if esAdmin()
+        || (request.auth.uid == uid && request.resource.data.rol == 'admin' && instalandoComoAdmin());
+      // Un admin no puede quitarse a sí mismo el rol ni desactivarse
+      allow update: if esAdmin()
+        && request.resource.data.rol in ['admin', 'supervisor', 'operador']
+        && (uid != request.auth.uid || (request.resource.data.rol == 'admin' && request.resource.data.activo == true));
+      allow delete: if false; // se desactivan, no se borran (trazabilidad)
+    }
+
+    // ── Analíticas diarias ────────────────────────────────────────
+    match /analiticas/{id} {
+      allow read: if activo();
+      allow create: if activo()
+        && id == request.resource.data.planta + '_' + request.resource.data.fecha
+        && request.resource.data.validado == false
+        && firmaPropia('creadoPor');
+      // Supervisión edita y valida; el operador solo corrige lo suyo sin validar
+      allow update: if esSupervisor()
+        || (activo()
+            && resource.data.validado == false
+            && resource.data.creadoPor.uid == request.auth.uid
+            && request.resource.data.validado == false
+            && firmaPropia('modificadoPor'));
+      allow delete: if esAdmin();
+    }
+
+    // ── Tareas ────────────────────────────────────────────────────
+    match /tareas/{id} {
+      allow read: if activo();
+      allow create: if esSupervisor() && firmaPropia('creadoPor');
+      allow update: if esSupervisor()
+        || (activo()
+            && resource.data.asignadoA.uid == request.auth.uid
+            && soloCambia(['estado', 'completadoPor', 'completadoEn', 'nota']));
+      allow delete: if esSupervisor();
+    }
+
+    // ── No conformidades ──────────────────────────────────────────
+    match /no_conformidades/{id} {
+      allow read: if activo();
+      allow create: if activo()
+        && request.resource.data.estado == 'abierta'
+        && firmaPropia('abiertaPor');
+      allow update: if esSupervisor();
+      allow delete: if esAdmin();
+    }
+
+    // ── Registro de accesos (solo añadir) ─────────────────────────
+    match /accesos/{id} {
+      allow create: if activo() && request.resource.data.uid == request.auth.uid;
+      allow read: if esSupervisor();
+      allow update, delete: if false;
+    }
+
+    // Todo lo demás, cerrado
+    match /{ruta=**} {
+      allow read, write: if false;
+    }
+  }
+}

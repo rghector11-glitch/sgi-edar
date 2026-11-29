@@ -1,0 +1,44 @@
+import { Model } from '../core/Model.js';
+import { PLANTAS_DEFECTO, PARAMETROS } from '../config/app.config.js';
+import { limitesEfectivos } from './calidad.js';
+
+/** Configuración de la instalación (config/instalacion): nombre, plantas y límites. */
+export class ConfigModel extends Model {
+  static PATH = 'config/instalacion';
+
+  load() {
+    return this.db.get(ConfigModel.PATH);
+  }
+
+  watchDoc() {
+    this._unsubs.push(this.db.subscribeDoc(ConfigModel.PATH, (c) => {
+      this.config = c;
+      this.emit('change', c);
+    }));
+  }
+
+  static plantas(config) {
+    return config?.plantas?.length ? config.plantas : PLANTAS_DEFECTO;
+  }
+
+  static limites(config) { return limitesEfectivos(config); }
+
+  async guardarGeneral({ nombre, titular }, firma) {
+    await this.db.batch([
+      { type: 'set', path: ConfigModel.PATH, merge: true, data: { nombre, titular, actualizadoPor: firma, actualizadoEn: this.db.now() } },
+      { type: 'set', path: 'config/publico', merge: true, data: { instalado: true, nombre } },
+    ]);
+  }
+
+  async guardarLimites(valores, firma) {
+    const limites = {};
+    PARAMETROS.forEach((p) => {
+      limites[p.id] = { limite: valores[`${p.id}_lim`], reduccionMin: valores[`${p.id}_red`] };
+    });
+    await this.db.set(ConfigModel.PATH, { limites, actualizadoPor: firma, actualizadoEn: this.db.now() }, { merge: true });
+  }
+
+  async guardarPlantas(plantas, firma) {
+    await this.db.set(ConfigModel.PATH, { plantas, actualizadoPor: firma, actualizadoEn: this.db.now() }, { merge: true });
+  }
+}

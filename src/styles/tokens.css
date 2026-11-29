@@ -1,0 +1,41 @@
+/* ── Tokens de diseño · SGI EDAR ─────────────────────────────
+   Para personalizar la marca de un cliente basta con cambiar
+   las variables --brand-* de este archivo. */
+:root {
+  --brand-50:  #ecfaf7;
+  --brand-100: #d2f2ec;
+  --brand-200: #a6e4d9;
+  --brand-500: #0e9f8e;
+  --brand-600: #0b8576;
+  --brand-700: #0a6c61;
+  --brand-grad: linear-gradient(120deg, #0b8f80 0%, #0e9f8e 45%, #5fae4b 100%);
+
+  --bg:       #f4f6f9;
+  --surface:  #ffffff;
+  --soft:     #f8fafc;
+  --line:     #e4e9f0;
+  --line-2:   #d4dce6;
+  --ink:      #152132;
+  --ink-2:    #46566b;
+  --mute:     #7b889a;
+
+  --ok:   #23955a;  --ok-bg:   #e6f6ec;
+  --warn: #c77700;  --warn-bg: #fdf3e0;
+  --bad:  #d6363d;  --bad-bg:  #fdecec;
+  --info: #2f6fd0;  --info-bg: #e9f1fd;
+  --violet: #6d4fd1; --violet-bg: #efebfc;
+
+  --r-sm: 8px;
+  --r:    12px;
+  --r-lg: 16px;
+  --sh-1: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+  --sh-2: 0 8px 24px rgba(16, 24, 40, .08);
+  --sh-3: 0 24px 60px rgba(16, 24, 40, .16);
+
+  --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --sidebar-w: 248px;
+  --topbar-h: 64px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
