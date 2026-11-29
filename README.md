@@ -9,6 +9,8 @@ no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técni
 - **Firebase**: Authentication (correo + contraseña) y Cloud Firestore.
 - **Roles**: administrador, supervisor y operador.
 - **Marca blanca**: nombre de la instalación, líneas y límites configurables.
+- **Carga de datos desde Excel**: una plantilla con una hoja por línea reparte cada día
+  caudales, analíticas, energía y reactor por toda la aplicación (Operación → Carga de datos).
 - **Modo demostración**: sin `.env` funciona con datos de ejemplo en el navegador.
 
 ---
@@ -108,6 +110,17 @@ nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
 | `analiticas` | `{linea}_{AAAA-MM-DD}` | entrada, salida, extra, caudal, firma y validación |
 | `biologia` | auto | cabecera (IVF, SST, edad, F/M, OD), índice, filamentos, microfauna, macroscopía |
 | `biologia/{id}/fotos` | auto | una foto por documento (JPEG comprimido) |
+| `explotacion` | `{linea}_{AAAA-MM-DD}` | caudales, consumo eléctrico, reactor (SS, purga, recirculación, OD, V30) |
+| `cargas` | auto | registro de cada Excel cargado (quién, cuándo, qué cambió) |
 | `tareas` | auto | título, asignado, prioridad, vence, estado |
 | `no_conformidades` | auto | código NC-AAAA-NNN, causa, acción, eficacia, historial |
 | `accesos` | auto | quién, cuándo, dispositivo (solo añadir) |
+
+## 7. Plantilla de datos diarios (Excel)
+
+- En la app: **Operación → Carga de datos → Descargar plantilla**. Se genera con las líneas
+  configuradas en Ajustes (una hoja por línea, todas las fechas del año).
+- Desde la terminal: `node scripts/generar-plantilla.mjs "EDARi:edari,EDARu:edaru" 2026 "EDAR" plantilla.xlsx`
+- Al cargar, la app enseña una vista previa (nuevo / cambia / sin cambios) antes de escribir nada.
+  Las celdas vacías no borran datos. Volver a cargar el mismo archivo no duplica nada.
+- También admite la `plantilla_datos_unificada.xlsx` del SGI anterior (cabeceras con sufijo EDARi/EDARu).

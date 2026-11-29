@@ -36,6 +36,8 @@ export const PERMISOS = {
   'biologia.ver':         ['admin', 'supervisor', 'operador'],
   'biologia.crear':       ['admin', 'supervisor', 'operador'],
   'biologia.gestionar':   ['admin', 'supervisor'],
+  'datos.importar':       ['admin', 'supervisor', 'operador'],
+  'datos.historial':      ['admin', 'supervisor'],
   'modulos.ver':          ['admin', 'supervisor', 'operador'],
   'accesos.ver':          ['admin', 'supervisor'],
   'usuarios.gestionar':   ['admin'],

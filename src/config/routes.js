@@ -6,6 +6,7 @@ import { ModulosController } from '../controllers/ModulosController.js';
 import { UsuariosController } from '../controllers/UsuariosController.js';
 import { AccesosController } from '../controllers/AccesosController.js';
 import { AjustesController } from '../controllers/AjustesController.js';
+import { CargaDatosController } from '../controllers/CargaDatosController.js';
 import { BioHistorialController, BioAnalisisController, BioGuiaController } from '../controllers/BiologiaController.js';
 
 /**
@@ -21,6 +22,7 @@ export const ROUTES = [
   { id: 'bio-guia',   path: '/biologia/guia',    controller: BioGuiaController,         permiso: 'biologia.ver',       titulo: 'Guía de identificación', icono: 'microscope', grupo: 'Calidad', oculto: true },
   { id: 'bio-guia-s', path: '/biologia/guia/:seccion', controller: BioGuiaController,   permiso: 'biologia.ver',       titulo: 'Guía de identificación', icono: 'microscope', grupo: 'Calidad', oculto: true },
   { id: 'nc',         path: '/no-conformidades', controller: NoConformidadesController, permiso: 'nc.ver',             titulo: 'No conformidades',   icono: 'alert',   grupo: 'Calidad' },
+  { id: 'datos',      path: '/carga-datos',      controller: CargaDatosController,      permiso: 'datos.importar',     titulo: 'Carga de datos',     icono: 'upload',  grupo: 'Operación' },
   { id: 'tareas',     path: '/tareas',           controller: TareasController,          permiso: 'tareas.ver',         titulo: 'Tareas',             icono: 'tasks',   grupo: 'Operación' },
   { id: 'modulos',    path: '/modulos',          controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulos técnicos',   icono: 'modules', grupo: 'Operación' },
   { id: 'modulo',     path: '/modulos/:archivo', controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulo',             icono: 'modules', grupo: 'Operación', oculto: true },

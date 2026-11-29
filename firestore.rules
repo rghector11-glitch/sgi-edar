@@ -121,6 +121,22 @@ service cloud.firestore {
       }
     }
 
+    // ── Datos de explotación (caudales, energía, reactor) ─────────
+    match /explotacion/{id} {
+      allow read: if activo();
+      allow create, update: if activo()
+        && id == request.resource.data.planta + '_' + request.resource.data.fecha
+        && firmaPropia('actualizadoPor');
+      allow delete: if esAdmin();
+    }
+
+    // ── Registro de cargas del Excel (solo añadir) ────────────────
+    match /cargas/{id} {
+      allow create: if activo() && firmaPropia('por');
+      allow read: if esSupervisor() || (activo() && resource.data.por.uid == request.auth.uid);
+      allow update, delete: if false;
+    }
+
     // ── Registro de accesos (solo añadir) ─────────────────────────
     match /accesos/{id} {
       allow create: if activo() && request.resource.data.uid == request.auth.uid;

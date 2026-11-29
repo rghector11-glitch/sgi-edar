@@ -4,8 +4,28 @@
       "collectionGroup": "analiticas",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "planta", "order": "ASCENDING" },
-        { "fieldPath": "fecha", "order": "DESCENDING" }
+        {
+          "fieldPath": "planta",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fecha",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "explotacion",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "planta",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fecha",
+          "order": "DESCENDING"
+        }
       ]
     }
   ],

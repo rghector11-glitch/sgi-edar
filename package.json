@@ -10,6 +10,7 @@
   "license": "UNLICENSED",
   "dependencies": {
     "chart.js": "^4.6.2",
+    "exceljs": "^4.4.0",
     "firebase": "^13.4.0"
   },
   "devDependencies": {
