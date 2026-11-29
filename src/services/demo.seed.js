@@ -1,5 +1,10 @@
 import { PARAMETROS, PLANTAS_DEFECTO } from '../config/app.config.js';
 import { isoDate } from '../utils/format.js';
+import { OBYID, CAUSES } from '../models/bio/filamentos.js';
+import { diagnosticoMicrofauna } from '../models/bio/microfauna.js';
+
+const NOMBRES_BIO = new Proxy({}, { get: (_, id) => OBYID[id].n });
+const CAUSAS_BIO = new Proxy({}, { get: (_, id) => OBYID[id].c.map((c) => CAUSES[c]) });
 
 /** Genera datos realistas de prueba para el modo demostración. */
 export async function sembrarDemo(db, auth) {
@@ -99,6 +104,32 @@ export async function sembrarDemo(db, auth) {
     abiertaPor: sup, abiertaEn: ahora - 40 * dia, cerradaEn: ahora - 10 * dia,
     historial: [{ en: ahora - 40 * dia, por: 'Sergio Supervisor', texto: 'Abierta' }, { en: ahora - 10 * dia, por: 'Sergio Supervisor', texto: 'Cerrada' }],
   });
+
+  // Análisis biológicos de ejemplo
+  const op = { uid: 'u_op1', nombre: 'Olga Operadora', rol: 'operador' };
+  const bio = [
+    { d: 2, indice: 2, ivf: 128, sst: 3400, edad: 18, fm: 0.09, od: 2.1, temp: 22, floculo: 'compacto',
+      fil: [['mic', 2, 91.4, { g: '+', ng: '+', nt: '-', fo: 'enr', se: 'no', d: 0.7, lo: 'int' }], ['675', 1, 86.2, { g: '+', va: 'si', ep: 'abu', cf: 'cua', d: 0.8 }]],
+      mf: { asc: 3, eup: 2, vcv: 3, epi: 2, rot: 2, arc: 1 }, n: 46, v30: 435 },
+    { d: 9, indice: 3, ivf: 162, sst: 3300, edad: 21, fm: 0.07, od: 1.4, temp: 21, floculo: 'irregular',
+      fil: [['mic', 3, 93.1, { g: '+', ng: '+', fo: 'enr', se: 'no', d: 0.7 }], ['noc', 1, 88, { g: '+', ra: 'ver', fo: 'mic', d: 1 }]],
+      mf: { asc: 2, vmi: 3, ops: 1, rot: 2, nem: 1 }, n: 31, v30: 535 },
+    { d: 16, indice: 4, ivf: 214, sst: 3150, edad: 24, fm: 0.06, od: 0.9, temp: 21, floculo: 'abierto',
+      fil: [['mic', 4, 94.6, { g: '+', ng: '+', fo: 'enr', se: 'no', d: 0.7 }], ['21N', 2, 81.5, { g: '-', si: 'si', st: 'pos', ot: ['gon'], cf: 'ton', d: 1.4 }]],
+      mf: { vmi: 3, ops: 2, cyc: 2, flp: 1 }, n: 18, v30: 675 },
+  ];
+  for (const b of bio) {
+    const filamentos = b.fil.map(([id, ab, conf, obs], i) => ({ n: i + 1, obs: { ot: [], ...obs }, candidatos: [{ id, pct: conf }], identificacion: id, nombre: NOMBRES_BIO[id], confianza: conf, manual: false, abundancia: ab, causas: CAUSAS_BIO[id] }));
+    await db.add('biologia', {
+      fecha: isoDate(new Date(ahora - b.d * dia)), hora: '09:30', punto: 'Reactor biológico',
+      analista: { uid: op.uid, nombre: op.nombre }, ivf: b.ivf, sst: b.sst, edad: b.edad, fm: b.fm, od: b.od, temp: b.temp,
+      indice: b.indice, floculo: b.floculo, filamentos, generos: filamentos.map((f) => f.nombre), gram: 'pos', neisser: 'neg',
+      microfauna: { items: b.mf, cont: { n: b.n, gotas: 2 }, diag: diagnosticoMicrofauna({ items: b.mf, cont: { n: b.n, gotas: 2 } }, { fm: b.fm }) },
+      macro: { f: { olor: 'Olor habitual', color: 'Posee color marrón', vsed: b.ivf > 150 ? 'Lenta' : 'Normal', v30: b.v30, dil: 'Sin diluir', espReac: b.indice >= 3 ? 'Espuma marrón ligera' : 'No se observan espumas en la superficie de los reactores' } },
+      obs: b.indice >= 4 ? 'Fango ligero y marrón claro; decantación lenta. Espuma marrón en reactor 2.' : '',
+      nFotos: { micro: 0, lm: 0, esp: 0 }, creadoPor: op, creadoEn: ahora - b.d * dia,
+    });
+  }
 
   for (let i = 0; i < 14; i++) {
     const c = cuentas[i % cuentas.length];

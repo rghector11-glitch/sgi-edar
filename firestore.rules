@@ -97,6 +97,30 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // ── Biología del fango (análisis microscópicos) ───────────────
+    function autorBio(id) {
+      return get(/databases/$(database)/documents/biologia/$(id)).data.creadoPor.uid == request.auth.uid;
+    }
+    match /biologia/{id} {
+      allow read: if activo();
+      allow create: if activo() && firmaPropia('creadoPor');
+      // El autor edita lo suyo (sin cambiar la autoría); supervisión edita todo
+      allow update: if esSupervisor()
+        || (activo()
+            && resource.data.creadoPor.uid == request.auth.uid
+            && request.resource.data.creadoPor.uid == request.auth.uid);
+      allow delete: if esSupervisor();
+
+      // Fotos: una por documento (límite de 1 MB de Firestore)
+      match /fotos/{fotoId} {
+        allow read: if activo();
+        allow create, update: if (esSupervisor() || (activo() && autorBio(id)))
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 1000000;
+        allow delete: if esSupervisor() || (activo() && autorBio(id));
+      }
+    }
+
     // ── Registro de accesos (solo añadir) ─────────────────────────
     match /accesos/{id} {
       allow create: if activo() && request.resource.data.uid == request.auth.uid;

@@ -6,6 +6,7 @@ import { ModulosController } from '../controllers/ModulosController.js';
 import { UsuariosController } from '../controllers/UsuariosController.js';
 import { AccesosController } from '../controllers/AccesosController.js';
 import { AjustesController } from '../controllers/AjustesController.js';
+import { BioHistorialController, BioAnalisisController, BioGuiaController } from '../controllers/BiologiaController.js';
 
 /**
  * Rutas de la aplicación. Añadir una sección nueva =
@@ -15,6 +16,10 @@ import { AjustesController } from '../controllers/AjustesController.js';
 export const ROUTES = [
   { id: 'panel',      path: '/panel',            controller: PanelController,           permiso: 'panel.ver',          titulo: 'Panel de control',   icono: 'panel',   grupo: 'General' },
   { id: 'analiticas', path: '/analiticas',       controller: AnaliticasController,      permiso: 'analiticas.ver',     titulo: 'Control de calidad', icono: 'flask',   grupo: 'Calidad' },
+  { id: 'biologia',   path: '/biologia',         controller: BioHistorialController,    permiso: 'biologia.ver',       titulo: 'Biología del fango', icono: 'microscope', grupo: 'Calidad' },
+  { id: 'bio-an',     path: '/biologia/analisis/:id', controller: BioAnalisisController, permiso: 'biologia.ver',       titulo: 'Análisis biológico', icono: 'microscope', grupo: 'Calidad', oculto: true },
+  { id: 'bio-guia',   path: '/biologia/guia',    controller: BioGuiaController,         permiso: 'biologia.ver',       titulo: 'Guía de identificación', icono: 'microscope', grupo: 'Calidad', oculto: true },
+  { id: 'bio-guia-s', path: '/biologia/guia/:seccion', controller: BioGuiaController,   permiso: 'biologia.ver',       titulo: 'Guía de identificación', icono: 'microscope', grupo: 'Calidad', oculto: true },
   { id: 'nc',         path: '/no-conformidades', controller: NoConformidadesController, permiso: 'nc.ver',             titulo: 'No conformidades',   icono: 'alert',   grupo: 'Calidad' },
   { id: 'tareas',     path: '/tareas',           controller: TareasController,          permiso: 'tareas.ver',         titulo: 'Tareas',             icono: 'tasks',   grupo: 'Operación' },
   { id: 'modulos',    path: '/modulos',          controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulos técnicos',   icono: 'modules', grupo: 'Operación' },

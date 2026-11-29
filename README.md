@@ -1,7 +1,8 @@
 # SGI EDAR · Sistema de gestión de calidad para depuradoras
 
 Aplicación web (PWA) para el seguimiento de la calidad de una EDAR:
-analíticas diarias con control automático frente al RD 509/1996, tareas,
+analíticas diarias con control automático frente al RD 509/1996, biología del fango
+(filamentosos, microfauna y macroscopía con informe), tareas,
 no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técnicos.
 
 - **Arquitectura MVC** en JavaScript moderno (sin framework), compilada con Vite.
@@ -53,7 +54,9 @@ Abre http://localhost:5173. Sin `.env` arranca en **modo demostración**:
 
 | Acción | Operador | Supervisor | Admin |
 |---|:-:|:-:|:-:|
-| Ver panel, analíticas, tareas, NC y módulos | ✓ | ✓ | ✓ |
+| Ver panel, analíticas, biología, tareas, NC y módulos | ✓ | ✓ | ✓ |
+| Registrar análisis biológicos (y editar los suyos) | ✓ | ✓ | ✓ |
+| Editar o borrar cualquier análisis biológico | | ✓ | ✓ |
 | Registrar analíticas (y corregir las suyas sin validar) | ✓ | ✓ | ✓ |
 | Validar / editar cualquier analítica | | ✓ | ✓ |
 | Completar sus tareas | ✓ | ✓ | ✓ |
@@ -76,6 +79,8 @@ src/
 ├─ core/                   Base MVC: Model, View, Controller, Router, Session, EventBus
 ├─ services/               Capa de datos intercambiable: Firestore o demo (misma interfaz)
 ├─ models/                 Datos y reglas de negocio (calidad.js = evaluación RD 509/1996)
+│  └─ bio/                 Biología: catálogo de 30 filamentosos, motor de identificación,
+│                          microfauna y diagnóstico, macroscopía, clave y tinciones
 ├─ views/                  Solo HTML y eventos de usuario
 ├─ controllers/            Une vista y modelo, comprueba permisos
 ├─ ui/                     Componentes: iconos, modal, avisos, gráficos
@@ -101,6 +106,8 @@ nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
 | `config` | `publico`, `instalacion` | Nombre, líneas, límites de vertido |
 | `usuarios` | `{uid}` | nombre, email, rol, activo |
 | `analiticas` | `{linea}_{AAAA-MM-DD}` | entrada, salida, extra, caudal, firma y validación |
+| `biologia` | auto | cabecera (IVF, SST, edad, F/M, OD), índice, filamentos, microfauna, macroscopía |
+| `biologia/{id}/fotos` | auto | una foto por documento (JPEG comprimido) |
 | `tareas` | auto | título, asignado, prioridad, vence, estado |
 | `no_conformidades` | auto | código NC-AAAA-NNN, causa, acción, eficacia, historial |
 | `accesos` | auto | quién, cuándo, dispositivo (solo añadir) |
