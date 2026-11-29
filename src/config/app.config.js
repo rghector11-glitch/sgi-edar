@@ -38,6 +38,9 @@ export const PERMISOS = {
   'biologia.gestionar':   ['admin', 'supervisor'],
   'datos.importar':       ['admin', 'supervisor', 'operador'],
   'datos.historial':      ['admin', 'supervisor'],
+  'sms.ver':              ['admin', 'supervisor', 'operador'],
+  'sms.guardar':          ['admin', 'supervisor', 'operador'],
+  'sms.borrar':           ['admin', 'supervisor'],
   'modulos.ver':          ['admin', 'supervisor', 'operador'],
   'accesos.ver':          ['admin', 'supervisor'],
   'usuarios.gestionar':   ['admin'],
@@ -73,7 +76,6 @@ export const UMBRAL_VIGILAR = 0.85; // ≥ 85 % del límite → aviso
    y aparecerán aquí. 'roles' limita quién los ve. */
 export const MODULOS_TECNICOS = [
   { grupo: 'Proceso',          archivo: 'simulador-proceso-edari.html',  titulo: 'Simulador de proceso',          icono: 'flask',     desc: 'Edad del fango, F/M, purgas y escenarios what-if.', roles: ['admin', 'supervisor'] },
-  { grupo: 'Operación',        archivo: 'sms-diario.html',               titulo: 'SMS diario',                    icono: 'message',   desc: 'Parte diario de explotación.' },
   { grupo: 'Operación',        archivo: 'ruta-colector-edaru.html',      titulo: 'Ruta de colectores',            icono: 'route',     desc: 'Pozos, incidencias y fotos por ruta.' },
   { grupo: 'Operación',        archivo: 'mapa-colectores.html',          titulo: 'Mapa de colectores',            icono: 'map',       desc: 'Todas las rutas sobre el mapa.' },
   { grupo: 'Laboratorio',      archivo: 'calibraciones.html',            titulo: 'Calibraciones',                 icono: 'gauge',     desc: 'Verificación y calibración de sensores.' },

@@ -79,12 +79,13 @@ export class AjustesController extends Controller {
   async planta(id) {
     const plantas = ConfigModel.plantas(this.config);
     const p = plantas.find((x) => x.id === id);
-    const valores = { nombre: p?.nombre || '' };
+    const valores = { nombre: p?.nombre || '', smsTitulo: p?.smsTitulo || '' };
     PARAMETROS.forEach((x) => (valores[`p_${x.id}`] = p ? (p.parametros || []).includes(x.id) : true));
     const d = await this.ctx.modal.form({
       titulo: p ? 'Editar línea' : 'Nueva línea', ancho: 460, valores,
       campos: [
         { name: 'nombre', label: 'Nombre', required: true, full: true, placeholder: 'Ej.: EDAR industrial' },
+        { name: 'smsTitulo', label: 'Encabezado del SMS diario', full: true, placeholder: 'Ej.: SAR VALLE GUIMAR EDARI', help: 'Primera línea del mensaje. Si lo dejas vacío se usa el nombre en mayúsculas.' },
         { type: 'section', label: 'Parámetros que se controlan' },
         ...PARAMETROS.map((x) => ({ name: `p_${x.id}`, label: x.nombre, type: 'checkbox' })),
       ],
@@ -94,6 +95,7 @@ export class AjustesController extends Controller {
     const nueva = {
       id: p?.id || d.nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'linea-' + Date.now(),
       nombre: d.nombre,
+      ...(d.smsTitulo ? { smsTitulo: d.smsTitulo } : {}),
       parametros: PARAMETROS.filter((q) => d[`p_${q.id}`]).map((q) => q.id),
     };
     if (!p && plantas.some((x) => x.id === nueva.id)) nueva.id += '-' + Date.now().toString(36).slice(-3);

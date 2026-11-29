@@ -130,6 +130,15 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // ── SMS diario: un parte por fecha ────────────────────────────
+    match /sms/{fecha} {
+      allow read: if activo();
+      allow create, update: if activo()
+        && request.resource.data.fecha == fecha
+        && firmaPropia('guardadoPor');
+      allow delete: if esSupervisor();
+    }
+
     // ── Registro de cargas del Excel (solo añadir) ────────────────
     match /cargas/{id} {
       allow create: if activo() && firmaPropia('por');

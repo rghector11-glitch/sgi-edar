@@ -240,3 +240,15 @@ table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
 .cifra.ok b { color: var(--ok); } .cifra.warn b { color: var(--warn); } .cifra.bad b { color: var(--bad); } .cifra.mute b { color: var(--ink-2); }
 .t td.cambio { background: var(--warn-bg); font-weight: 700; }
 ul.avisos { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--ink-2); max-height: 200px; overflow: auto; }
+
+/* ── SMS diario ───────────────────────────────────────────── */
+.sms-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-bottom: 14px; }
+.sms-sec { grid-column: 1 / -1; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 8px 0 2px; border-top: 1px solid var(--line); }
+.sms-sec:first-child { border-top: 0; padding-top: 0; }
+.sms-sec.entrada { color: var(--info); } .sms-sec.salida { color: var(--ok); }
+.sms-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.sms-row em { font-style: normal; font-weight: 500; font-size: 11px; color: var(--mute); }
+.sms-row i.tag { font-style: normal; height: 18px; font-size: 10px; }
+.sms-row .input { width: 110px; text-align: right; font-family: var(--mono); padding: 6px 9px; }
+.sms-bubble { background: #e9f7ec; border: 1px solid #bfe3c8; border-radius: 16px 16px 16px 4px; padding: 12px 14px; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; color: #17402a; white-space: pre-wrap; }
+@media (max-width: 560px) { .sms-form { grid-template-columns: 1fr; } }
