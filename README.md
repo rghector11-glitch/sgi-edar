@@ -13,6 +13,8 @@ no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técni
   caudales, analíticas, energía y reactor por toda la aplicación (Operación → Carga de datos).
 - **Calibraciones**: instrumentos por ámbito (laboratorio y líneas), calibraciones/verificaciones multipunto,
   criterio de aceptación, vencimientos, calendario, ficha imprimible, Excel e importación del programa anterior.
+- **Inventario**: almacenes, stock con mínimos y caducidades, entradas/salidas/recuentos, avisos de pedido al
+  supervisor y recepción, historial por artículo, Excel e importación del programa anterior.
 - **Reactor biológico**: edad del fango, F/M, carga volúmica, TRH, recirculación, IVF, purga necesaria,
   cargas del decantador, simulador «¿qué pasa si…?», tendencias e informe imprimible.
 - **Modo demostración**: sin `.env` funciona con datos de ejemplo en el navegador.
@@ -118,6 +120,10 @@ nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
 | `instrumentos` | auto | equipos de medición: TAG, magnitud, ámbito, frecuencia de revisión, umbral propio |
 | `calibraciones` | auto | calibraciones y verificaciones con sus puntos patrón/lectura y resultado |
 | `cal_config` | `umbrales` | criterio global de aceptación (apto / atención) |
+| `almacenes` | auto | almacenes del inventario (nombre, orden) |
+| `articulos` | auto | artículos: cantidad, mínimo, unidad, proveedor, referencia, caducidad… |
+| `inv_movimientos` | auto | entradas, salidas, recuentos y altas/bajas de stock |
+| `pedidos` | auto | avisos de pedido: pendiente → pedido → recibido |
 | `reactor_param` | `{linea}` | volumen del reactor, edad del fango objetivo, superficie y altura del decantador |
 | `cargas` | auto | registro de cada Excel cargado (quién, cuándo, qué cambió) |
 | `tareas` | auto | título, asignado, prioridad, vence, estado |

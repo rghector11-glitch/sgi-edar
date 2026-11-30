@@ -154,6 +154,32 @@ service cloud.firestore {
       allow write: if esSupervisor();
     }
 
+    // ── Inventario ──────────────────────────────────────────────
+    match /almacenes/{id} {
+      allow read: if activo();
+      allow write: if esSupervisor();
+    }
+    match /articulos/{id} {
+      allow read: if activo();
+      allow create: if activo() && firmaPropia('creadoPor');
+      // Los operadores solo mueven stock; editar datos o dar de baja, supervisor
+      allow update: if esSupervisor() || (activo() && soloCambia(['cantidad', 'actualizadoPor', 'actualizadoEn']));
+      allow delete: if esAdmin();
+    }
+    match /inv_movimientos/{id} {
+      allow read: if activo();
+      allow create: if activo() && firmaPropia('por');
+      allow update, delete: if esAdmin();
+    }
+    match /pedidos/{id} {
+      allow read: if activo();
+      allow create: if activo() && firmaPropia('solicitadoPor');
+      // Cualquiera puede registrar la recepción; tramitar o cancelar, supervisor
+      allow update: if esSupervisor() || (activo() && resource.data.estado in ['pendiente', 'pedido']
+        && request.resource.data.estado == 'recibido' && soloCambia(['estado', 'recibidoPor', 'recibidoEn', 'cantidadRecibida']));
+      allow delete: if esAdmin();
+    }
+
     // ── Reactor: parámetros de instalación por línea ──────────────
     match /reactor_param/{linea} {
       allow read: if activo();

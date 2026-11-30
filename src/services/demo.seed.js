@@ -95,6 +95,28 @@ export async function sembrarDemo(db, auth) {
     ['q-501', 'Q-501', 'Caudalímetro entrada', 'caudal', 'm³/h', 'secundaria', 'Cabecera', 'Siemens MAG5100', 90, '0–500 m³/h', null, [[120, 121.5]], -60],
     ['turb-601', 'TURB-601', 'Turbidímetro salida', 'turbidez', 'NTU', 'secundaria', 'Salida tratada', 'Hach TU5300', 30, '0–1000 NTU', null, [], 0],
   ];
+  // ── Inventario ──
+  await db.set('almacenes/lab', { nombre: 'Laboratorio', orden: 1 });
+  await db.set('almacenes/quim', { nombre: 'Productos químicos', orden: 2 });
+  await db.set('almacenes/taller', { nombre: 'Taller', orden: 3 });
+  const ART = [
+    ['a1', 'Kit DQO 0–1500 mg/L (LCK 514)', 'Reactivos', 'lab', 3, 5, 'kits', 'Hach', 'LCK514', 'Nevera', 75],
+    ['a2', 'Kit amonio LCK 303', 'Reactivos', 'lab', 8, 4, 'kits', 'Hach', 'LCK303', 'Nevera', 20],
+    ['a3', 'Tampón pH 7,00', 'Reactivos', 'lab', 2, 2, 'botes', 'Panreac', '271658', 'Armario A', -4],
+    ['a4', 'Filtros fibra de vidrio 47 mm', 'Consumibles laboratorio', 'lab', 180, 100, 'ud', 'Whatman', 'GF/C', 'Cajón 3', null],
+    ['a5', 'Hipoclorito sódico 15 %', 'Productos químicos', 'quim', 0, 2, 'garrafas', 'Brenntag', 'HIPO-15', 'Cubeto 1', null],
+    ['a6', 'Polielectrolito catiónico', 'Productos químicos', 'quim', 14, 6, 'sacos', 'SNF', 'FO4490', 'Nave deshidratación', null],
+    ['a7', 'Guantes nitrilo talla L', 'EPI', 'taller', 6, 10, 'cajas', 'Würth', '0899-470', 'Estantería 1', null],
+    ['a8', 'Rodamiento 6205-2RS', 'Repuestos', 'taller', 4, 2, 'ud', 'SKF', '6205-2RSH', 'Estantería 4', null],
+  ];
+  for (const [id, nom, cat, alm, q, mn, u, prov, ref, ubic, cad] of ART) {
+    await db.set(`articulos/${id}`, { nombre: nom, categoria: cat, almacen: alm, cantidad: q, minimo: mn, unidad: u, proveedor: prov, referencia: ref, ubicacion: ubic,
+      caducidad: cad == null ? null : iso(cad), lote: cad == null ? '' : 'L' + (2300 + q), notas: '', activo: true, creadoPor: supF, creadoEn: ahora - 60 * dia, actualizadoPor: opF, actualizadoEn: ahora - dia });
+    await db.set(`inv_movimientos/${id}_alta`, { articuloId: id, nombre: nom, almacen: alm, unidad: u, tipo: 'alta', cantidad: q + 4, stockFinal: q + 4, motivo: 'Alta del artículo', por: supF, en: ahora - 60 * dia });
+    await db.set(`inv_movimientos/${id}_sal`, { articuloId: id, nombre: nom, almacen: alm, unidad: u, tipo: 'salida', cantidad: -4, stockFinal: q, motivo: 'Uso en planta', por: opF, en: ahora - (2 + q % 5) * dia });
+  }
+  await db.set('pedidos/p1', { articuloId: 'a5', nombre: 'Hipoclorito sódico 15 %', almacen: 'quim', unidad: 'garrafas', proveedor: 'Brenntag', referencia: 'HIPO-15', stockAlAvisar: 0, sugerido: 6, nota: 'Urgente: sin hipoclorito para la desinfección', estado: 'pendiente', solicitadoPor: opF, solicitadoEn: ahora - 3600e3 * 5 });
+  await db.set('pedidos/p2', { articuloId: 'a1', nombre: 'Kit DQO 0–1500 mg/L (LCK 514)', almacen: 'lab', unidad: 'kits', proveedor: 'Hach', referencia: 'LCK514', stockAlAvisar: 3, sugerido: 10, nota: '', estado: 'pedido', solicitadoPor: opF, solicitadoEn: ahora - 2 * dia, pedidoPor: supF, pedidoEn: ahora - dia });
   for (const [id, tg, desc, mag, u, amb, ubic, mod, fr, rg, dmax, pts, hace] of INST) {
     await db.set(`instrumentos/${id}`, { tag: tg, descripcion: desc, magnitud: mag, unidad: u, ambito: amb, ubicacion: ubic, modelo: mod, nSerie: '', frecuencia: fr, rango: rg, desvMax: dmax, notas: '', activo: true, creadoPor: supF, creadoEn: ahora - 80 * dia });
     if (!pts.length) continue;

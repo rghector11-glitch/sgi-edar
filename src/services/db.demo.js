@@ -3,7 +3,7 @@
  * FirestoreDb pero guardando todo en localStorage. Sirve para enseñar la
  * aplicación a clientes sin crear un proyecto Firebase.
  */
-const KEY = 'sgi-demo-db-v5';
+const KEY = 'sgi-demo-db-v6';
 
 export class DemoDb {
   constructor() {
@@ -12,6 +12,8 @@ export class DemoDb {
   }
 
   now() { return Date.now(); }
+  inc(n) { return { __inc: n }; }
+  newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   #load() {
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
@@ -60,7 +62,7 @@ export class DemoDb {
     const [col, id] = this.#split(path);
     const c = this.#col(col);
     if (!c[id]) throw Object.assign(new Error('No existe el documento'), { code: 'not-found' });
-    for (const [k, v] of Object.entries(data)) setPath(c[id], k, v);
+    for (const [k, v] of Object.entries(data)) setPath(c[id], k, v && v.__inc !== undefined ? (Number(getPath(c[id], k)) || 0) + v.__inc : v);
     this.#save();
   }
 

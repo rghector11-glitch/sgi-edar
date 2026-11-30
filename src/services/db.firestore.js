@@ -1,7 +1,7 @@
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, Timestamp,
+  query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, Timestamp, increment,
 } from 'firebase/firestore';
 
 /**
@@ -20,6 +20,10 @@ export class FirestoreDb {
   }
 
   now() { return serverTimestamp(); }
+  /** Suma atómica sobre un campo numérico (stock). */
+  inc(n) { return increment(n); }
+  /** Id nuevo para usar en batch. */
+  newId(col) { return doc(collection(this.fs, col)).id; }
 
   async get(path) {
     const s = await getDoc(doc(this.fs, path));

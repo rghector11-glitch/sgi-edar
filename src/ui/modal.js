@@ -113,8 +113,9 @@ function campoHtml(c, v) {
   }
   const attrs = ['min', 'max', 'step', 'placeholder', 'autocomplete'].filter((k) => c[k] !== undefined).map((k) => `${k}="${escapeHtml(c[k])}"`).join(' ');
   const unit = c.unit ? `<em class="unit">${escapeHtml(c.unit)}</em>` : '';
+  const dl = c.list?.length ? `<datalist id="${id}_dl">${c.list.map((o) => `<option value="${escapeHtml(o)}"></option>`).join('')}</datalist>` : '';
   return `<label class="${cls}" for="${id}"><span>${escapeHtml(c.label)}${req}</span><div class="input-wrap">
-    <input id="${id}" name="${c.name}" type="${c.type || 'text'}" value="${escapeHtml(val)}" ${attrs} ${c.type === 'number' ? 'inputmode="decimal"' : ''}>${unit}</div>${help}</label>`;
+    <input id="${id}" name="${c.name}" type="${c.type || 'text'}" value="${escapeHtml(val)}" ${attrs} ${dl ? `list="${id}_dl"` : ''} ${c.type === 'number' ? 'inputmode="decimal"' : ''}>${unit}${dl}</div>${help}</label>`;
 }
 
 function leerForm(f, campos) {
