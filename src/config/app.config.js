@@ -41,6 +41,9 @@ export const PERMISOS = {
   'sms.ver':              ['admin', 'supervisor', 'operador'],
   'sms.guardar':          ['admin', 'supervisor', 'operador'],
   'sms.borrar':           ['admin', 'supervisor'],
+  'calibraciones.ver':        ['admin', 'supervisor', 'operador'],
+  'calibraciones.registrar':  ['admin', 'supervisor', 'operador'],
+  'calibraciones.gestionar':  ['admin', 'supervisor'],
   'reactor.ver':          ['admin', 'supervisor', 'operador'],
   'reactor.configurar':   ['admin', 'supervisor'],
   'modulos.ver':          ['admin', 'supervisor', 'operador'],
@@ -79,7 +82,6 @@ export const UMBRAL_VIGILAR = 0.85; // ≥ 85 % del límite → aviso
 export const MODULOS_TECNICOS = [
   { grupo: 'Operación',        archivo: 'ruta-colector-edaru.html',      titulo: 'Ruta de colectores',            icono: 'route',     desc: 'Pozos, incidencias y fotos por ruta.' },
   { grupo: 'Operación',        archivo: 'mapa-colectores.html',          titulo: 'Mapa de colectores',            icono: 'map',       desc: 'Todas las rutas sobre el mapa.' },
-  { grupo: 'Laboratorio',      archivo: 'calibraciones.html',            titulo: 'Calibraciones',                 icono: 'gauge',     desc: 'Verificación y calibración de sensores.' },
   { grupo: 'Laboratorio',      archivo: 'inventarios.html',              titulo: 'Inventario',                    icono: 'box',       desc: 'Reactivos, consumibles y repuestos.' },
   { grupo: 'Procedimientos',   archivo: 'procedimiento-dbo5.html',       titulo: 'DBO₅',                          icono: 'doc',       desc: 'Procedimiento de laboratorio.' },
   { grupo: 'Procedimientos',   archivo: 'procedimiento-solidos.html',    titulo: 'Sólidos en suspensión',         icono: 'doc',       desc: 'Procedimiento de laboratorio.' },

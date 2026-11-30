@@ -81,6 +81,40 @@ export async function sembrarDemo(db, auth) {
 
   await db.set('reactor_param/principal', { volumen: 2200, edadObjetivo: 15, supDec: 200, altDec: 3.5 });
 
+  // ── Calibraciones de instrumentos ──
+  const iso = (n) => new Date(ahora + n * dia).toISOString().slice(0, 10);
+  const opF = { uid: 'u_op1', nombre: 'Olga Operadora', rol: 'operador' };
+  const supF = { uid: 'u_sup', nombre: 'Sergio Supervisor', rol: 'supervisor' };
+  const INST = [
+    ['ph-lab', 'pH-LAB-01', 'pHmetro de banco', 'ph', 'ud. pH', 'laboratorio', 'Laboratorio', 'Crison GLP21', 30, '0–14', 1, [[7, 7.03], [4.01, 4.03]], -26],
+    ['cond-lab', 'COND-LAB-01', 'Conductivímetro portátil', 'conductividad', 'µS/cm', 'laboratorio', 'Laboratorio', 'Hach HQ30d', 60, '0–2000 µS/cm', null, [[1413, 1415]], -12],
+    ['bal-lab', 'BAL-LAB-01', 'Balanza analítica', 'masa', 'g', 'laboratorio', 'Laboratorio', 'Sartorius Quintix', 90, '0–220 g', 0.5, [[100, 100.0004]], -95],
+    ['ph-101', 'pH-101', 'Sonda pH reactor biológico', 'ph', 'ud. pH', 'principal', 'Reactor B1', 'Hach PHC101', 30, '0–14', 2, [[7, 7.06]], -20],
+    ['od-201', 'OD-201', 'Sonda OD reactor aerobio', 'od', 'mg/L', 'principal', 'Reactor B2', 'Hach LDO2', 15, '0–20 mg/L', 5, [[8.1, 8.6]], -18],
+    ['sst-301', 'SST-301', 'Sonda SST licor mezcla', 'sst', 'mg/L', 'principal', 'Reactor B1', 'Hach Solitax', 30, '0–10 g/L', 10, [[3200, 3350]], -8],
+    ['q-501', 'Q-501', 'Caudalímetro entrada', 'caudal', 'm³/h', 'secundaria', 'Cabecera', 'Siemens MAG5100', 90, '0–500 m³/h', null, [[120, 121.5]], -60],
+    ['turb-601', 'TURB-601', 'Turbidímetro salida', 'turbidez', 'NTU', 'secundaria', 'Salida tratada', 'Hach TU5300', 30, '0–1000 NTU', null, [], 0],
+  ];
+  for (const [id, tg, desc, mag, u, amb, ubic, mod, fr, rg, dmax, pts, hace] of INST) {
+    await db.set(`instrumentos/${id}`, { tag: tg, descripcion: desc, magnitud: mag, unidad: u, ambito: amb, ubicacion: ubic, modelo: mod, nSerie: '', frecuencia: fr, rango: rg, desvMax: dmax, notas: '', activo: true, creadoPor: supF, creadoEn: ahora - 80 * dia });
+    if (!pts.length) continue;
+    const umb = dmax != null ? { ok: dmax, warn: dmax * 2.5 } : { ok: 2, warn: 5 };
+    for (let k = 0; k < 4; k++) {
+      const f = hace - k * fr;
+      if (f < -300) break;
+      const puntos = pts.map(([p, l]) => { const lec = +(l + (p * (k % 2 ? -0.004 : 0.003) * k)).toFixed(4); const desv = +(lec - p).toFixed(4); return { patron: p, lectura: lec, desv, desvPct: +((desv / Math.abs(p)) * 100).toFixed(3) }; });
+      const peor = puntos.reduce((a, b) => (Math.abs(b.desvPct) > Math.abs(a.desvPct) ? b : a));
+      const res = (x) => { const a = Math.abs(x); return a <= umb.ok ? 'ok' : a <= umb.warn ? 'warn' : 'bad'; };
+      puntos.forEach((p) => { p.res = res(p.desvPct); });
+      await db.set(`calibraciones/${id}_${k}`, {
+        instrumentoId: id, tag: tg, ambito: amb, unidad: u, tipo: k % 2 ? 'verificacion' : 'calibracion', fecha: iso(f), tecnico: k % 2 ? 'Olga Operadora' : 'Sergio Supervisor',
+        puntos, desvMaxPct: peor.desvPct, resultado: res(peor.desvPct), criterio: { ...umb, propio: dmax != null },
+        ajuste: k % 2 ? '' : 'Ajuste de offset', referencia: mag === 'ph' ? 'Tampones pH 4,01 / 7,00' : 'Patrón certificado', lote: '', notas: '',
+        creadoPor: k % 2 ? opF : supF, creadoEn: ahora + f * dia,
+      });
+    }
+  }
+
   const sup = { uid: 'u_sup', nombre: 'Sergio Supervisor', rol: 'supervisor' };
   const tareas = [
     ['Limpieza de vertederos del decantador secundario', 'u_op1', 'alta', 2, 'pendiente'],

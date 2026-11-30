@@ -6,6 +6,7 @@ import { ROUTES, menuPara } from '../config/routes.js';
 import { TareaModel } from '../models/TareaModel.js';
 import { NoConformidadModel } from '../models/NoConformidadModel.js';
 import { ConfigModel } from '../models/ConfigModel.js';
+import { CalibracionModel } from '../models/CalibracionModel.js';
 
 /**
  * Controlador de la estructura principal (una vez iniciada la sesión):
@@ -48,6 +49,11 @@ export class ShellController extends Controller {
     const nc = this.use(new NoConformidadModel(this.ctx.db));
     nc.on('change', () => this.view.setCount('nc', nc.abiertas().length));
     nc.watchTodas();
+    if (session.can('calibraciones.ver')) {
+      const cal = this.use(new CalibracionModel(this.ctx.db));
+      cal.on('change', () => this.view.setCount('calibraciones', cal.pendientesYa()));
+      cal.watchTodo();
+    }
 
     this.offRoute = bus.on('route', ({ path, route }) => this.view.setActive(path, route.titulo, route.grupo));
 

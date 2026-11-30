@@ -139,6 +139,21 @@ service cloud.firestore {
       allow delete: if esSupervisor();
     }
 
+    // ── Calibraciones de instrumentos ─────────────────────────────
+    match /instrumentos/{id} {
+      allow read: if activo();
+      allow write: if esSupervisor();
+    }
+    match /calibraciones/{id} {
+      allow read: if activo();
+      allow create: if esSupervisor() || (activo() && firmaPropia('creadoPor'));
+      allow update, delete: if esSupervisor();
+    }
+    match /cal_config/{doc} {
+      allow read: if activo();
+      allow write: if esSupervisor();
+    }
+
     // ── Reactor: parámetros de instalación por línea ──────────────
     match /reactor_param/{linea} {
       allow read: if activo();

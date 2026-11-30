@@ -3,7 +3,7 @@
  * FirestoreDb pero guardando todo en localStorage. Sirve para enseñar la
  * aplicación a clientes sin crear un proyecto Firebase.
  */
-const KEY = 'sgi-demo-db-v4';
+const KEY = 'sgi-demo-db-v5';
 
 export class DemoDb {
   constructor() {

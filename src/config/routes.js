@@ -9,6 +9,7 @@ import { AjustesController } from '../controllers/AjustesController.js';
 import { CargaDatosController } from '../controllers/CargaDatosController.js';
 import { SmsController } from '../controllers/SmsController.js';
 import { ReactorController } from '../controllers/ReactorController.js';
+import { CalibracionesController } from '../controllers/CalibracionesController.js';
 import { BioHistorialController, BioAnalisisController, BioGuiaController } from '../controllers/BiologiaController.js';
 
 /**
@@ -28,6 +29,7 @@ export const ROUTES = [
   { id: 'datos',      path: '/carga-datos',      controller: CargaDatosController,      permiso: 'datos.importar',     titulo: 'Carga de datos',     icono: 'upload',  grupo: 'Operación' },
   { id: 'sms',        path: '/sms',              controller: SmsController,             permiso: 'sms.ver',            titulo: 'SMS diario',         icono: 'message', grupo: 'Operación' },
   { id: 'tareas',     path: '/tareas',           controller: TareasController,          permiso: 'tareas.ver',         titulo: 'Tareas',             icono: 'tasks',   grupo: 'Operación' },
+  { id: 'calibraciones', path: '/calibraciones',  controller: CalibracionesController,  permiso: 'calibraciones.ver',  titulo: 'Calibraciones',      icono: 'target',   grupo: 'Operación' },
   { id: 'modulos',    path: '/modulos',          controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulos técnicos',   icono: 'modules', grupo: 'Operación' },
   { id: 'modulo',     path: '/modulos/:archivo', controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulo',             icono: 'modules', grupo: 'Operación', oculto: true },
   { id: 'usuarios',   path: '/usuarios',         controller: UsuariosController,        permiso: 'usuarios.gestionar', titulo: 'Usuarios',           icono: 'users',   grupo: 'Administración' },

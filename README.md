@@ -11,6 +11,8 @@ no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técni
 - **Marca blanca**: nombre de la instalación, líneas y límites configurables.
 - **Carga de datos desde Excel**: una plantilla con una hoja por línea reparte cada día
   caudales, analíticas, energía y reactor por toda la aplicación (Operación → Carga de datos).
+- **Calibraciones**: instrumentos por ámbito (laboratorio y líneas), calibraciones/verificaciones multipunto,
+  criterio de aceptación, vencimientos, calendario, ficha imprimible, Excel e importación del programa anterior.
 - **Reactor biológico**: edad del fango, F/M, carga volúmica, TRH, recirculación, IVF, purga necesaria,
   cargas del decantador, simulador «¿qué pasa si…?», tendencias e informe imprimible.
 - **Modo demostración**: sin `.env` funciona con datos de ejemplo en el navegador.
@@ -113,6 +115,9 @@ nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
 | `biologia` | auto | cabecera (IVF, SST, edad, F/M, OD), índice, filamentos, microfauna, macroscopía |
 | `biologia/{id}/fotos` | auto | una foto por documento (JPEG comprimido) |
 | `explotacion` | `{linea}_{AAAA-MM-DD}` | caudales, consumo eléctrico, reactor (SS, purga, recirculación, OD, V30, lecho de fangos) |
+| `instrumentos` | auto | equipos de medición: TAG, magnitud, ámbito, frecuencia de revisión, umbral propio |
+| `calibraciones` | auto | calibraciones y verificaciones con sus puntos patrón/lectura y resultado |
+| `cal_config` | `umbrales` | criterio global de aceptación (apto / atención) |
 | `reactor_param` | `{linea}` | volumen del reactor, edad del fango objetivo, superficie y altura del decantador |
 | `cargas` | auto | registro de cada Excel cargado (quién, cuándo, qué cambió) |
 | `tareas` | auto | título, asignado, prioridad, vence, estado |
