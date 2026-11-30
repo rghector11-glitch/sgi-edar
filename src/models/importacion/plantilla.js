@@ -47,6 +47,7 @@ export const COLUMNAS = [
   { k: 'r_od', grupo: 'reactor', cab: 'OD reactor', u: 'mg/L', e: 'reactor.od', max: 20 },
   { k: 'r_v30', grupo: 'reactor', cab: 'V30', u: 'mL/L', e: 'reactor.v30', max: 1000 },
   { k: 'r_temp', grupo: 'reactor', cab: 'Temperatura', u: '°C', e: 'reactor.temperatura', min: -5, max: 50 },
+  { k: 'r_hlf', grupo: 'reactor', cab: 'Lecho de fangos', u: 'm', e: 'reactor.lechoFangos', max: 10 },
   { k: 'obs', grupo: 'obs', cab: 'Observaciones', ancho: 40, tipo: 'texto', e: 'observaciones' },
 ];
 export const COLBY = Object.fromEntries(COLUMNAS.map((c) => [c.k, c]));
@@ -71,5 +72,5 @@ export const ALIAS_REACTOR_ANTIGUO = [
   ['r_qbio', ['caudal entrada biologico']], ['e_dbo5', ['dbo5 entrada']], ['e_dqo', ['dqo entrada']],
   ['e_nt', ['nt entrada']], ['e_pt', ['pt entrada']], ['r_ssr', ['ss reactor']], ['r_ssrec', ['ss recirculacion']],
   ['r_qrec', ['caudal recirculacion']], ['r_qpur', ['caudal purga']], ['s_sst', ['ss efluente']],
-  ['s_dbo5', ['dbo efluente']], ['s_dqo', ['dqo efluente']], ['s_nt', ['nt efluente']], ['s_pt', ['pt efluente']], ['r_vol', ['vol reactor']],
+  ['s_dbo5', ['dbo efluente']], ['s_dqo', ['dqo efluente']], ['s_nt', ['nt efluente']], ['s_pt', ['pt efluente']], ['r_vol', ['vol reactor']], ['r_hlf', ['lecho fangos', 'altura lecho']],
 ];

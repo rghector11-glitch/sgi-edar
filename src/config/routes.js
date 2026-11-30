@@ -8,6 +8,7 @@ import { AccesosController } from '../controllers/AccesosController.js';
 import { AjustesController } from '../controllers/AjustesController.js';
 import { CargaDatosController } from '../controllers/CargaDatosController.js';
 import { SmsController } from '../controllers/SmsController.js';
+import { ReactorController } from '../controllers/ReactorController.js';
 import { BioHistorialController, BioAnalisisController, BioGuiaController } from '../controllers/BiologiaController.js';
 
 /**
@@ -18,6 +19,7 @@ import { BioHistorialController, BioAnalisisController, BioGuiaController } from
 export const ROUTES = [
   { id: 'panel',      path: '/panel',            controller: PanelController,           permiso: 'panel.ver',          titulo: 'Panel de control',   icono: 'panel',   grupo: 'General' },
   { id: 'analiticas', path: '/analiticas',       controller: AnaliticasController,      permiso: 'analiticas.ver',     titulo: 'Control de calidad', icono: 'flask',   grupo: 'Calidad' },
+  { id: 'reactor',    path: '/reactor',          controller: ReactorController,         permiso: 'reactor.ver',        titulo: 'Reactor biológico',  icono: 'gauge',   grupo: 'Calidad'    },
   { id: 'biologia',   path: '/biologia',         controller: BioHistorialController,    permiso: 'biologia.ver',       titulo: 'Biología del fango', icono: 'microscope', grupo: 'Calidad' },
   { id: 'bio-an',     path: '/biologia/analisis/:id', controller: BioAnalisisController, permiso: 'biologia.ver',       titulo: 'Análisis biológico', icono: 'microscope', grupo: 'Calidad', oculto: true },
   { id: 'bio-guia',   path: '/biologia/guia',    controller: BioGuiaController,         permiso: 'biologia.ver',       titulo: 'Guía de identificación', icono: 'microscope', grupo: 'Calidad', oculto: true },

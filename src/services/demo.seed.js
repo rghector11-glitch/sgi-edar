@@ -61,8 +61,25 @@ export async function sembrarDemo(db, auth) {
         validado: i > 3,
         ...(i > 3 ? { validadoPor: { uid: 'u_sup', nombre: 'Sergio Supervisor', rol: 'supervisor' }, validadoEn: ahora - (i - 1) * dia } : {}),
       });
+      if (planta === 'principal') {
+        // Datos de explotación del reactor (como si vinieran del Excel diario)
+        const q = Math.round(2600 + rnd() * 700);
+        const ssr = Math.round(3000 + Math.sin(i / 9) * 350 + rnd() * 200);
+        await db.set(`explotacion/${planta}_${fecha}`, {
+          planta, fecha, caudalEntrada: q, caudalSalida: Math.round(q * 0.97),
+          reactor: {
+            caudalBiologico: q, ssReactor: ssr, ssRecirculacion: Math.round(ssr * (1.9 + rnd() * 0.3)),
+            caudalRecirculacion: Math.round(q * (0.95 + rnd() * 0.2)), caudalPurga: Math.round(28 + rnd() * 18 + (i < 20 ? 10 : 0)),
+            od: round(1.4 + rnd() * 1.2, 'ph'), v30: Math.round(ssr * (0.08 + rnd() * 0.04)),
+            temperatura: round(22 + rnd() * 3, 'ph'), lechoFangos: round(0.6 + rnd() * 0.8 * pico, 'ph'),
+          },
+          actualizadoPor: { uid: 'u_op1', nombre: 'Olga Operadora', rol: 'operador' },
+        });
+      }
     }
   }
+
+  await db.set('reactor_param/principal', { volumen: 2200, edadObjetivo: 15, supDec: 200, altDec: 3.5 });
 
   const sup = { uid: 'u_sup', nombre: 'Sergio Supervisor', rol: 'supervisor' };
   const tareas = [

@@ -252,3 +252,29 @@ ul.avisos { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(-
 .sms-row .input { width: 110px; text-align: right; font-family: var(--mono); padding: 6px 9px; }
 .sms-bubble { background: #e9f7ec; border: 1px solid #bfe3c8; border-radius: 16px 16px 16px 4px; padding: 12px 14px; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; color: #17402a; white-space: pre-wrap; }
 @media (max-width: 560px) { .sms-form { grid-template-columns: 1fr; } }
+
+/* ── Reactor biológico ─────────────────────────────────────────── */
+.kv-list { display: flex; flex-direction: column; }
+.kv-row { display: grid; grid-template-columns: 1fr auto 64px; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.kv-row:last-child { border-bottom: 0; }
+.kv-row > span { color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.kv-row > b { font-variant-numeric: tabular-nums; font-size: 14px; text-align: right; }
+.kv-row > em { font-style: normal; font-size: 11px; color: var(--mute); }
+.kv-row.hl { background: var(--brand-50); border-radius: 8px; padding: 8px; border-bottom-color: transparent; }
+.kv-row.hl > b { font-size: 16px; color: var(--brand-700); }
+.kv-sep { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 12px 0 4px; color: var(--mute); }
+.sim-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 22px; align-items: start; }
+.sim-in { display: flex; flex-direction: column; gap: 12px; }
+.sim-f input[type=range] { width: 100%; accent-color: var(--brand-500); }
+.sim-l { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.sim-l .input { width: 96px; padding: 4px 8px; text-align: right; }
+.sim-l em { font-style: normal; font-size: 11px; color: var(--mute); }
+.sim-t td.bad b { color: var(--bad); }
+.sim-t td.warn b { color: var(--warn); }
+.t tr.sel td { background: var(--brand-50); }
+details.formulas > summary { cursor: pointer; padding: 14px 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; list-style: none; }
+details.formulas > summary::-webkit-details-marker { display: none; }
+details.formulas[open] > summary { border-bottom: 1px solid var(--line); }
+.formulas-dl dd { font-family: var(--mono); font-size: 12px; }
+@media (max-width: 860px) { .sim-wrap { grid-template-columns: 1fr; } }
+.reactor-body { display: flex; flex-direction: column; gap: 16px; }

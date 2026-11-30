@@ -139,6 +139,12 @@ service cloud.firestore {
       allow delete: if esSupervisor();
     }
 
+    // ── Reactor: parámetros de instalación por línea ──────────────
+    match /reactor_param/{linea} {
+      allow read: if activo();
+      allow write: if esSupervisor();
+    }
+
     // ── Registro de cargas del Excel (solo añadir) ────────────────
     match /cargas/{id} {
       allow create: if activo() && firmaPropia('por');

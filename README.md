@@ -11,6 +11,8 @@ no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técni
 - **Marca blanca**: nombre de la instalación, líneas y límites configurables.
 - **Carga de datos desde Excel**: una plantilla con una hoja por línea reparte cada día
   caudales, analíticas, energía y reactor por toda la aplicación (Operación → Carga de datos).
+- **Reactor biológico**: edad del fango, F/M, carga volúmica, TRH, recirculación, IVF, purga necesaria,
+  cargas del decantador, simulador «¿qué pasa si…?», tendencias e informe imprimible.
 - **Modo demostración**: sin `.env` funciona con datos de ejemplo en el navegador.
 
 ---
@@ -110,7 +112,8 @@ nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
 | `analiticas` | `{linea}_{AAAA-MM-DD}` | entrada, salida, extra, caudal, firma y validación |
 | `biologia` | auto | cabecera (IVF, SST, edad, F/M, OD), índice, filamentos, microfauna, macroscopía |
 | `biologia/{id}/fotos` | auto | una foto por documento (JPEG comprimido) |
-| `explotacion` | `{linea}_{AAAA-MM-DD}` | caudales, consumo eléctrico, reactor (SS, purga, recirculación, OD, V30) |
+| `explotacion` | `{linea}_{AAAA-MM-DD}` | caudales, consumo eléctrico, reactor (SS, purga, recirculación, OD, V30, lecho de fangos) |
+| `reactor_param` | `{linea}` | volumen del reactor, edad del fango objetivo, superficie y altura del decantador |
 | `cargas` | auto | registro de cada Excel cargado (quién, cuándo, qué cambió) |
 | `tareas` | auto | título, asignado, prioridad, vence, estado |
 | `no_conformidades` | auto | código NC-AAAA-NNN, causa, acción, eficacia, historial |
