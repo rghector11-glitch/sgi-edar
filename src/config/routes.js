@@ -11,6 +11,7 @@ import { SmsController } from '../controllers/SmsController.js';
 import { ReactorController } from '../controllers/ReactorController.js';
 import { CalibracionesController } from '../controllers/CalibracionesController.js';
 import { InventarioController } from '../controllers/InventarioController.js';
+import { ColectoresController, ColectorController } from '../controllers/ColectoresController.js';
 import { BioHistorialController, BioAnalisisController, BioGuiaController } from '../controllers/BiologiaController.js';
 
 /**
@@ -26,6 +27,8 @@ export const ROUTES = [
   { id: 'bio-an',     path: '/biologia/analisis/:id', controller: BioAnalisisController, permiso: 'biologia.ver',       titulo: 'Análisis biológico', icono: 'microscope', grupo: 'Calidad', oculto: true },
   { id: 'bio-guia',   path: '/biologia/guia',    controller: BioGuiaController,         permiso: 'biologia.ver',       titulo: 'Guía de identificación', icono: 'microscope', grupo: 'Calidad', oculto: true },
   { id: 'bio-guia-s', path: '/biologia/guia/:seccion', controller: BioGuiaController,   permiso: 'biologia.ver',       titulo: 'Guía de identificación', icono: 'microscope', grupo: 'Calidad', oculto: true },
+  { id: 'colectores', path: '/colectores',       controller: ColectoresController,      permiso: 'colectores.ver',     titulo: 'Mapa de colectores', icono: 'map',     grupo: 'Calidad' },
+  { id: 'colector',   path: '/colectores/:id',   controller: ColectorController,        permiso: 'colectores.ver',     titulo: 'Ruta de colector',   icono: 'map',     grupo: 'Calidad', oculto: true },
   { id: 'nc',         path: '/no-conformidades', controller: NoConformidadesController, permiso: 'nc.ver',             titulo: 'No conformidades',   icono: 'alert',   grupo: 'Calidad' },
   { id: 'datos',      path: '/carga-datos',      controller: CargaDatosController,      permiso: 'datos.importar',     titulo: 'Carga de datos',     icono: 'upload',  grupo: 'Operación' },
   { id: 'sms',        path: '/sms',              controller: SmsController,             permiso: 'sms.ver',            titulo: 'SMS diario',         icono: 'message', grupo: 'Operación' },

@@ -13,6 +13,8 @@ no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técni
   caudales, analíticas, energía y reactor por toda la aplicación (Operación → Carga de datos).
 - **Calibraciones**: instrumentos por ámbito (laboratorio y líneas), calibraciones/verificaciones multipunto,
   criterio de aceptación, vencimientos, calendario, ficha imprimible, Excel e importación del programa anterior.
+- **Mapa de colectores**: rutas sobre mapa (OpenStreetMap), pozos por estado, ficha con historial y fotos,
+  alta de pozos pinchando en el mapa, importación KML y de fotos por carpetas, Excel e informe.
 - **Inventario**: almacenes, stock con mínimos y caducidades, entradas/salidas/recuentos, avisos de pedido al
   supervisor y recepción, historial por artículo, Excel e importación del programa anterior.
 - **Reactor biológico**: edad del fango, F/M, carga volúmica, TRH, recirculación, IVF, purga necesaria,
@@ -120,6 +122,10 @@ nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
 | `instrumentos` | auto | equipos de medición: TAG, magnitud, ámbito, frecuencia de revisión, umbral propio |
 | `calibraciones` | auto | calibraciones y verificaciones con sus puntos patrón/lectura y resultado |
 | `cal_config` | `umbrales` | criterio global de aceptación (apto / atención) |
+| `colectores` | auto | rutas de colector (nombre, descripción, color) |
+| `pozos` | auto | pozos de registro: nº, nombre, profundidad, estado, coordenadas |
+| `pozo_registros` | auto | inspecciones, limpiezas, averías y reparaciones de cada pozo |
+| `pozo_fotos` | auto | fotos de los registros (JPEG reducido, una por documento) |
 | `almacenes` | auto | almacenes del inventario (nombre, orden) |
 | `articulos` | auto | artículos: cantidad, mínimo, unidad, proveedor, referencia, caducidad… |
 | `inv_movimientos` | auto | entradas, salidas, recuentos y altas/bajas de stock |

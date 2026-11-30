@@ -8,6 +8,7 @@ import { NoConformidadModel } from '../models/NoConformidadModel.js';
 import { ConfigModel } from '../models/ConfigModel.js';
 import { CalibracionModel } from '../models/CalibracionModel.js';
 import { InventarioModel } from '../models/InventarioModel.js';
+import { ColectoresModel } from '../models/ColectoresModel.js';
 
 /**
  * Controlador de la estructura principal (una vez iniciada la sesión):
@@ -59,6 +60,11 @@ export class ShellController extends Controller {
       const inv = this.use(new InventarioModel(this.ctx.db));
       inv.on('change', () => this.view.setCount('inventario', inv.alertas()));
       inv.watchTodo({ conMovimientos: false });
+    }
+    if (session.can('colectores.ver')) {
+      const col = this.use(new ColectoresModel(this.ctx.db));
+      col.on('change', () => this.view.setCount('colectores', col.averias()));
+      col.watchTodo();
     }
 
     this.offRoute = bus.on('route', ({ path, route }) => this.view.setActive(path, route.titulo, route.grupo));

@@ -39,13 +39,14 @@ export class Router {
   get path() { return location.hash.replace(/^#/, '') || this.fallback; }
 
   async resolve() {
-    const path = this.path;
+    const [path, qs = ''] = this.path.split('?');
     let match = null;
     for (const r of this.routes) {
       const m = path.match(r.re.regex);
       if (m) {
         const params = {};
         r.re.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+        params.query = Object.fromEntries(new URLSearchParams(qs));
         match = { route: r, params };
         break;
       }

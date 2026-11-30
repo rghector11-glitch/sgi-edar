@@ -154,6 +154,29 @@ service cloud.firestore {
       allow write: if esSupervisor();
     }
 
+    // ── Colectores: rutas, pozos, registros y fotos ────────────────
+    match /colectores/{id} {
+      allow read: if activo();
+      allow write: if esSupervisor();
+    }
+    match /pozos/{id} {
+      allow read: if activo();
+      allow create, delete: if esSupervisor();
+      // Al registrar un trabajo, cualquier usuario actualiza el estado del pozo
+      allow update: if esSupervisor() || (activo() && soloCambia(['estado', 'actualizadoPor', 'actualizadoEn']));
+    }
+    match /pozo_registros/{id} {
+      allow read: if activo();
+      allow create: if activo() && firmaPropia('por');
+      allow update: if esSupervisor() || (activo() && soloCambia(['nFotos']));
+      allow delete: if esSupervisor();
+    }
+    match /pozo_fotos/{id} {
+      allow read: if activo();
+      allow create: if activo() && firmaPropia('por');
+      allow delete: if esSupervisor() || (activo() && resource.data.por.uid == request.auth.uid);
+    }
+
     // ── Inventario ──────────────────────────────────────────────
     match /almacenes/{id} {
       allow read: if activo();

@@ -95,6 +95,21 @@ export async function sembrarDemo(db, auth) {
     ['q-501', 'Q-501', 'Caudalímetro entrada', 'caudal', 'm³/h', 'secundaria', 'Cabecera', 'Siemens MAG5100', 90, '0–500 m³/h', null, [[120, 121.5]], -60],
     ['turb-601', 'TURB-601', 'Turbidímetro salida', 'turbidez', 'NTU', 'secundaria', 'Salida tratada', 'Hach TU5300', 30, '0–1000 NTU', null, [], 0],
   ];
+  // ── Colectores ──
+  const COORDS = [[28.3161489,-16.4043279],[28.3162266,-16.4042395],[28.3165289,-16.4037379],[28.3168614,-16.4034743],[28.3170607,-16.4031992],[28.3171622,-16.4029048],[28.3173303,-16.4027481],[28.3176557,-16.402474],[28.3181408,-16.4019562],[28.3184611,-16.401613],[28.3187666,-16.4014002],[28.319179,-16.4011431],[28.3194704,-16.400893],[28.3197797,-16.4007231],[28.3201055,-16.4004685],[28.3203751,-16.4002752],[28.3205487,-16.4000808],[28.3205809,-16.3995727],[28.3206629,-16.3991717],[28.3209,-16.3989],[28.3213,-16.398708],[28.321609,-16.398532],[28.322244,-16.3984],[28.32256,-16.39786],[28.3228,-16.39743],[28.32298,-16.39728],[28.32324,-16.39708],[28.32348,-16.3969],[28.32367,-16.39673],[28.32399,-16.39621]];
+  await db.set('colectores/c1', { nombre: 'Colector general', descripcion: 'Desde la entrada de planta hacia el norte', color: '#0e9f8e', orden: 1, creadoPor: supF, creadoEn: ahora - 90 * dia });
+  await db.set('colectores/c2', { nombre: 'Ramal costero', descripcion: 'Tramo paralelo a la costa', color: '#3a7bd5', orden: 2, creadoPor: supF, creadoEn: ahora - 90 * dia });
+  const EST = { 6: 'averia', 13: 'mantenimiento', 22: 'reparacion' };
+  for (let i = 0; i < COORDS.length; i++) {
+    const [lat, lon] = COORDS[i];
+    const c = i < 18 ? 'c1' : 'c2', n = i < 18 ? i + 1 : i - 17;
+    await db.set(`pozos/pz${i}`, { colector: c, num: n, nombre: `Pozo ${n}`, profundidad: `${120 + ((i * 37) % 140)} cm`, estado: EST[i] || 'operativo', lat, lon,
+      notas: i === 6 ? 'Marco dañado, posible acometida de pluviales' : '', creadoPor: supF, creadoEn: ahora - 90 * dia });
+    if (i % 4 === 0 || EST[i]) {
+      await db.set(`pozo_registros/pr${i}`, { colector: c, pozoId: `pz${i}`, pozoNum: n, pozoNombre: `Pozo ${n}`, tipo: EST[i] === 'averia' ? 'Avería' : EST[i] ? 'Mantenimiento' : 'Inspección',
+        fecha: iso(-(i % 9) - 2), tecnico: 'Olga Operadora', resultado: EST[i] || 'operativo', descripcion: EST[i] === 'averia' ? 'Atasco parcial y marco roto. Se avisa a mantenimiento.' : 'Revisión visual sin incidencias.', nFotos: 0, por: opF, en: ahora - ((i % 9) + 2) * dia });
+    }
+  }
   // ── Inventario ──
   await db.set('almacenes/lab', { nombre: 'Laboratorio', orden: 1 });
   await db.set('almacenes/quim', { nombre: 'Productos químicos', orden: 2 });

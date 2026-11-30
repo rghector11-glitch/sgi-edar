@@ -44,6 +44,9 @@ export const PERMISOS = {
   'calibraciones.ver':        ['admin', 'supervisor', 'operador'],
   'calibraciones.registrar':  ['admin', 'supervisor', 'operador'],
   'calibraciones.gestionar':  ['admin', 'supervisor'],
+  'colectores.ver':           ['admin', 'supervisor', 'operador'],
+  'colectores.registrar':     ['admin', 'supervisor', 'operador'],
+  'colectores.gestionar':     ['admin', 'supervisor'],
   'inventario.ver':           ['admin', 'supervisor', 'operador'],
   'inventario.alta':          ['admin', 'supervisor', 'operador'],
   'inventario.gestionar':     ['admin', 'supervisor'],
@@ -83,8 +86,6 @@ export const UMBRAL_VIGILAR = 0.85; // ≥ 85 % del límite → aviso
    Copia los archivos HTML del SGI anterior en  public/modulos/
    y aparecerán aquí. 'roles' limita quién los ve. */
 export const MODULOS_TECNICOS = [
-  { grupo: 'Operación',        archivo: 'ruta-colector-edaru.html',      titulo: 'Ruta de colectores',            icono: 'route',     desc: 'Pozos, incidencias y fotos por ruta.' },
-  { grupo: 'Operación',        archivo: 'mapa-colectores.html',          titulo: 'Mapa de colectores',            icono: 'map',       desc: 'Todas las rutas sobre el mapa.' },
   { grupo: 'Procedimientos',   archivo: 'procedimiento-dbo5.html',       titulo: 'DBO₅',                          icono: 'doc',       desc: 'Procedimiento de laboratorio.' },
   { grupo: 'Procedimientos',   archivo: 'procedimiento-solidos.html',    titulo: 'Sólidos en suspensión',         icono: 'doc',       desc: 'Procedimiento de laboratorio.' },
   { grupo: 'Procedimientos',   archivo: 'procedimiento-v30.html',        titulo: 'V30',                           icono: 'doc',       desc: 'Sólidos sedimentables a 30 min.' },
