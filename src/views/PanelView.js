@@ -6,7 +6,7 @@ import { num, pct, fechaLarga, fechaCorta, isoDate } from '../utils/format.js';
 
 /** Panel de control: estado del efluente, indicadores, tareas y tendencia. */
 export class PanelView extends View {
-  render({ saludo, nombre, plantas, planta, puedeRegistrar }) {
+  render({ saludo, nombre, plantas, planta, puedeRegistrar, periodos, periodo }) {
     this.root.innerHTML = this.html`
       <div class="page-head">
         <div class="t"><h2>${saludo}, ${nombre.split(' ')[0]}</h2><p>${fechaLarga(isoDate())}</p></div>
@@ -27,13 +27,17 @@ export class PanelView extends View {
           <div class="card-b flush"><div class="list" data-tareas></div></div>
         </section>
       </div>
+      <div class="pn-sec">
+        <div><h3>Caudal y energía</h3><p data-per-sub></p></div>
+        <div class="seg" role="tablist" aria-label="Periodo">${raw(periodos.map((p) => `<button data-periodo="${p.k}" class="${p.k === periodo ? 'on' : ''}">${p.t}</button>`).join(''))}</div>
+      </div>
       <div class="grid g-2">
         <section class="card">
-          <div class="card-h"><div><h3>Caudal de entrada</h3><p data-q-sub>Últimos 30 días · m³/d</p></div><div class="r pn-res" data-q-res></div></div>
+          <div class="card-h"><div><h3>Caudal de entrada</h3><p data-q-sub>m³/d</p></div><div class="r pn-res" data-q-res></div></div>
           <div class="card-b"><div class="chart-box sm"><canvas data-chart-q aria-label="Caudal de entrada a planta"></canvas></div></div>
         </section>
         <section class="card">
-          <div class="card-h"><div><h3>Consumo eléctrico</h3><p data-e-sub>Últimos 30 días · kWh/d</p></div><div class="r pn-res" data-e-res></div></div>
+          <div class="card-h"><div><h3>Consumo eléctrico</h3><p data-e-sub>kWh/d</p></div><div class="r pn-res" data-e-res></div></div>
           <div class="card-b"><div class="chart-box sm"><canvas data-chart-e aria-label="Consumo eléctrico de la planta"></canvas></div></div>
         </section>
       </div>
@@ -43,9 +47,12 @@ export class PanelView extends View {
       </section>`;
 
     this.on('click', '[data-planta]', (e, b) => this.fire('planta', b.dataset.planta));
+    this.on('click', '[data-periodo]', (e, b) => this.fire('periodo', b.dataset.periodo));
     this.on('click', '[data-act="nueva"]', () => this.fire('nueva'));
     this.on('click', '[data-act="toggle"]', (e, b) => this.fire('toggleTarea', b.closest('[data-id]').dataset.id));
   }
+
+  setPeriodo(p) { this.$$('[data-periodo]').forEach((b) => b.classList.toggle('on', b.dataset.periodo === p)); }
 
   setPlanta(id) { this.$$('[data-planta]').forEach((b) => b.classList.toggle('on', b.dataset.planta === id)); }
 
@@ -77,19 +84,24 @@ export class PanelView extends View {
     this.$('[data-kpis]').innerHTML = [...this._kpiCalidad, ...this._kpiOps].join('');
   }
 
-  renderExplotacion({ labels, caudal, energia, resumen }) {
-    const per = labels.length ? `${fechaCorta(labels[0])} – ${fechaCorta(labels.at(-1))}` : 'Sin datos';
-    this.$('[data-q-sub]').textContent = `${per} · m³/d`;
-    this.$('[data-e-sub]').textContent = `${per} · kWh/d`;
+  renderExplotacion({ labels, mensual, desde, hasta, caudal, energia, resumen }) {
+    const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const etiqueta = (l) => (l.mes ? `${MESES[+l.k.slice(5, 7) - 1]} ${l.k.slice(2, 4)}` : fechaCorta(l.k));
+    const per = desde ? `${fechaCorta(desde)} – ${fechaCorta(hasta)}` : 'Sin datos';
+    this.$('[data-per-sub]').textContent = desde ? `Del ${per}${mensual ? ' · media diaria de cada mes' : ' · valores diarios'}` : 'Sin datos de explotación';
+    this.$('[data-q-sub]').textContent = mensual ? 'Media diaria por mes · m³/d' : 'Diario · m³/d';
+    this.$('[data-e-sub]').textContent = mensual ? 'Media diaria por mes · kWh/d' : 'Diario · kWh/d';
     const res = (pares) => pares.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('');
     this.$('[data-q-res]').innerHTML = res([['Media', num(resumen.qMedia, 0)], ['Último', num(resumen.qUlt, 0)]]);
     this.$('[data-e-res]').innerHTML = res([['Media', num(resumen.eMedia, 0)], ['kWh/m³', num(resumen.ratio, 2)]]);
-    this.chartQ = this.#serieSimple(this.chartQ, '[data-chart-q]', labels, caudal, { nombre: 'Caudal entrada', unidad: 'm³/d', color: '#2f6fd0', tipo: 'line' });
-    this.chartE = this.#serieSimple(this.chartE, '[data-chart-e]', labels, energia, { nombre: 'Consumo', unidad: 'kWh/d', color: '#c77700', tipo: 'bar' });
+    const lbs = labels.map(etiqueta);
+    const sufijo = mensual ? ' (media del mes)' : '';
+    this.chartQ = this.#serieSimple(this.chartQ, '[data-chart-q]', lbs, caudal, { nombre: 'Caudal entrada' + sufijo, unidad: 'm³/d', color: '#2f6fd0', tipo: mensual ? 'bar' : 'line', puntos: labels.length <= 31 });
+    this.chartE = this.#serieSimple(this.chartE, '[data-chart-e]', lbs, energia, { nombre: 'Consumo' + sufijo, unidad: 'kWh/d', color: '#c77700', tipo: 'bar' });
   }
 
   /** Gráfica de una sola serie con los días estimados marcados. */
-  #serieSimple(prev, sel, labels, { data, estimado }, { nombre, unidad, color, tipo }) {
+  #serieSimple(prev, sel, labels, { data, estimado }, { nombre, unidad, color, tipo, puntos = true }) {
     prev?.destroy();
     const cv = this.$(sel);
     if (!cv) return null;
@@ -102,13 +114,13 @@ export class PanelView extends View {
     const ch = new Chart(cv, {
       type: tipo,
       data: {
-        labels: labels.map(fechaCorta),
+        labels,
         datasets: [{
           label: nombre, data,
           borderColor: color,
           backgroundColor: tipo === 'bar' ? data.map((_, i) => (estimado[i] ? claro : color)) : color + '1f',
           fill: tipo === 'line', borderRadius: 4, maxBarThickness: 18,
-          pointRadius: tipo === 'line' ? data.map((_, i) => (estimado[i] ? 0 : 2)) : 0,
+          pointRadius: tipo === 'line' && puntos ? data.map((_, i) => (estimado[i] ? 0 : 2)) : 0,
           segment: tipo === 'line' ? { borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [4, 4] : undefined) } : undefined,
         }],
       },

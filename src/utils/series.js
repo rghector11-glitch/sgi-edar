@@ -37,5 +37,14 @@ export function diasHasta(hasta, n) {
   return Array.from({ length: n }, (_, i) => new Date(fin - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
 }
 
+/** Lista de meses 'AAAA-MM' de los `n` meses que terminan en el mes de `hasta`. */
+export function mesesHasta(hasta, n) {
+  const [y, m] = hasta.split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - (n - 1 - i), 1));
+    return d.toISOString().slice(0, 7);
+  });
+}
+
 const media = (arr) => { const v = arr.filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 export { media };
