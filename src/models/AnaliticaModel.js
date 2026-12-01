@@ -8,12 +8,12 @@ import { isoDate } from '../utils/format.js';
 export class AnaliticaModel extends Model {
   static id(planta, fecha) { return `${planta}_${fecha}`; }
 
-  /** Suscripción a los últimos `dias` días de una planta (más reciente primero). */
+  /** Suscripción a los últimos `dias` días de una planta hasta hoy (más reciente primero; sin fechas futuras). */
   watchPlanta(planta, dias = 60) {
     const desde = isoDate(new Date(Date.now() - dias * 864e5));
     this.stop();
     return this.watch('analiticas', {
-      where: [['planta', '==', planta], ['fecha', '>=', desde]],
+      where: [['planta', '==', planta], ['fecha', '>=', desde], ['fecha', '<=', isoDate()]],
       orderBy: ['fecha', 'desc'],
     });
   }

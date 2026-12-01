@@ -2,7 +2,10 @@ import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { estadoTag, tag, vacio } from '../ui/partials.js';
 import { lineChart } from '../ui/charts.js';
-import { num, pct, fechaCorta, escapeHtml as e } from '../utils/format.js';
+import { num, pct, fechaCorta, isoDate, escapeHtml as e } from '../utils/format.js';
+import { rellenarHuecos } from '../utils/series.js';
+
+const hoy = () => isoDate();
 
 /** Control de calidad: resumen de conformidad, gráfico por parámetro e histórico. */
 export class AnaliticasView extends View {
@@ -19,8 +22,14 @@ export class AnaliticasView extends View {
       </div>
       <div class="grid g-kpi" data-resumen></div>
       <section class="card">
-        <div class="card-h"><div><h3 data-chart-t>Evolución</h3><p>Concentración de salida y límite legal</p></div><div class="r"><div class="seg" data-params></div></div></div>
-        <div class="card-b"><div class="chart-box"><canvas data-chart></canvas></div></div>
+        <div class="card-h"><div><h3 data-chart-t>Evolución</h3><p data-chart-p>Concentración de salida y límite legal</p></div><div class="r"><div class="seg" data-params></div></div></div>
+        <div class="card-b">
+          <div class="an-charts">
+            <div><div class="an-ct"><b>Concentración de salida</b><span data-u1></span></div><div class="chart-box"><canvas data-chart></canvas></div></div>
+            <div><div class="an-ct"><b>Rendimiento de eliminación</b><span data-u2></span></div><div class="chart-box"><canvas data-chart-r></canvas></div></div>
+          </div>
+          <div class="an-leyenda"><span><i class="l"></i> Dato medido</span><span><i class="d"></i> Aproximado (día sin dato o a 0)</span><span><i class="lim"></i> Límite / rendimiento mínimo</span></div>
+        </div>
       </section>
       <section class="card">
         <div class="card-h"><div><h3>Histórico de analíticas</h3><p data-count></p></div>
@@ -52,18 +61,64 @@ export class AnaliticasView extends View {
     this.$('[data-params]').innerHTML = params.map((p) => `<button data-param="${p.id}" class="${p.id === actual ? 'on' : ''}">${e(p.nombre)}</button>`).join('');
   }
 
+  /**
+   * Gráficas de concentración y rendimiento del parámetro.
+   * Eje = días con analítica (hasta hoy). Los ceros o huecos se aproximan
+   * con línea discontinua entre los puntos medidos.
+   */
   renderChart(param, filas) {
-    const asc = [...filas].reverse();
+    const asc = [...filas].reverse().filter((a) => a.fecha <= hoy());
     this.$('[data-chart-t]').textContent = `Evolución · ${param.nombre}`;
-    this.chart?.destroy();
-    this.chart = lineChart(this.$('[data-chart]'), {
-      labels: asc.map((a) => fechaCorta(a.fecha)),
-      datasets: [
-        { label: 'Salida', data: asc.map((a) => a.salida?.[param.id] ?? null), borderColor: '#0e9f8e', backgroundColor: 'rgba(14,159,142,.10)', fill: true, spanGaps: true,
-          pointRadius: asc.map((a) => ((a.salida?.[param.id] ?? 0) > param.limite ? 4 : 0)), pointBackgroundColor: '#d6363d' },
-      ],
-      yMax: param.limite * 1.3, yTitle: param.unidad, limite: { value: param.limite, label: `Límite ${num(param.limite, param.decimales)}` },
+    this.$('[data-chart-p]').textContent = asc.length ? `Del ${fechaCorta(asc[0].fecha)} al ${fechaCorta(asc.at(-1).fecha)} · ${asc.length} analíticas` : 'Sin analíticas en el periodo';
+    this.$('[data-u1]').textContent = `${param.unidad} · límite ${num(param.limite, param.decimales)}`;
+    this.$('[data-u2]').textContent = `% · mínimo ${num(param.reduccionMin, 0)} %`;
+    const labels = asc.map((a) => fechaCorta(a.fecha));
+    const val = (v) => { const n = Number(v); return v == null || v === '' || !Number.isFinite(n) ? null : n; };
+
+    const sal = rellenarHuecos(asc.map((a) => val(a.salida?.[param.id])));
+    const rendBruto = asc.map((a) => {
+      const s = val(a.salida?.[param.id]), en = val(a.entrada?.[param.id]);
+      return s && en && en > 0 ? Math.max(0, Math.min(100, (1 - s / en) * 100)) : null;
     });
+    const rend = rellenarHuecos(rendBruto);
+
+    this.chart?.destroy();
+    this.chartR?.destroy();
+    this.chart = this.#grafica('[data-chart]', labels, sal, {
+      nombre: 'Salida', unidad: param.unidad, dec: param.decimales, color: '#0e9f8e',
+      malo: (v) => v > param.limite, yMax: param.limite * 1.3,
+      limite: { value: param.limite, label: `Límite ${num(param.limite, param.decimales)}` },
+    });
+    this.chartR = this.#grafica('[data-chart-r]', labels, rend, {
+      nombre: 'Rendimiento', unidad: '%', dec: 1, color: '#2f6fd0',
+      malo: (v) => v < param.reduccionMin, yMax: 100, yMin: Math.max(0, Math.min(param.reduccionMin - 15, ...rend.data.filter((v) => v != null)) - 5),
+      limite: { value: param.reduccionMin, label: `Mínimo ${num(param.reduccionMin, 0)} %` },
+    });
+  }
+
+  #grafica(sel, labels, { data, estimado }, { nombre, unidad, dec, color, malo, yMax, yMin, limite }) {
+    const ch = lineChart(this.$(sel), {
+      labels,
+      datasets: [{
+        label: nombre, data, borderColor: color, backgroundColor: color + '1a', fill: true, spanGaps: true,
+        // Puntos: medidos normales, fuera de límite en rojo; aproximados sin punto
+        pointRadius: data.map((v, i) => (estimado[i] || v == null ? 0 : malo(v) ? 4.5 : 2.5)),
+        pointHoverRadius: 5,
+        pointBackgroundColor: data.map((v) => (v != null && malo(v) ? '#d6363d' : color)),
+        pointBorderColor: data.map((v) => (v != null && malo(v) ? '#d6363d' : color)),
+        segment: {
+          borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [5, 5] : undefined),
+          borderColor: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? color + '99' : undefined),
+        },
+      }],
+      yMax, yTitle: unidad, limite,
+    });
+    if (yMin != null) { ch.options.scales.y.beginAtZero = false; ch.options.scales.y.min = Math.floor(yMin / 5) * 5; ch.options.scales.y.max = 100; }
+    ch.options.plugins.tooltip.callbacks = {
+      label: (c) => ` ${nombre}: ${num(c.parsed.y, dec)} ${unidad}${estimado[c.dataIndex] ? ' (aprox., sin dato ese día)' : ''}`,
+    };
+    ch.update('none');
+    return ch;
   }
 
   renderTabla({ filas, params, puede, total }) {
@@ -82,5 +137,5 @@ export class AnaliticasView extends View {
         </td></tr>`).join('')}</tbody></table>`;
   }
 
-  destroy() { this.chart?.destroy(); super.destroy(); }
+  destroy() { this.chart?.destroy(); this.chartR?.destroy(); super.destroy(); }
 }
