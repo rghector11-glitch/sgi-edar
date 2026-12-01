@@ -46,6 +46,8 @@ export async function sembrarDemo(db, auth) {
       const entrada = {}, salida = {};
       const pico = i === 17 ? 3.4 : i === 4 ? 2.3 : 1;
       params.forEach((k) => {
+        // Como en la realidad: DBO₅, NT y PT no se analizan todos los días
+        if (planta === 'principal' && ((k === 'dbo5' && i % 3) || ((k === 'nt' || k === 'pt') && i % 2))) return;
         const [e, s] = base[k];
         entrada[k] = round(e * (0.8 + rnd() * 0.4), k);
         salida[k] = round(s * (0.7 + rnd() * 0.6) * (k === 'sst' || k === 'dbo5' ? pico : 1), k);
@@ -66,7 +68,8 @@ export async function sembrarDemo(db, auth) {
         const q = Math.round(2600 + rnd() * 700);
         const ssr = Math.round(3000 + Math.sin(i / 9) * 350 + rnd() * 200);
         await db.set(`explotacion/${planta}_${fecha}`, {
-          planta, fecha, caudalEntrada: q, caudalSalida: Math.round(q * 0.97),
+          planta, fecha, caudalEntrada: i === 9 ? 0 : q, caudalSalida: Math.round(q * 0.97),
+          ...(i === 12 || i === 13 ? {} : { consumoKwh: Math.round(q * (0.42 + rnd() * 0.08)) }),
           reactor: {
             caudalBiologico: q, ssReactor: ssr, ssRecirculacion: Math.round(ssr * (1.9 + rnd() * 0.3)),
             caudalRecirculacion: Math.round(q * (0.95 + rnd() * 0.2)), caudalPurga: Math.round(28 + rnd() * 18 + (i < 20 ? 10 : 0)),

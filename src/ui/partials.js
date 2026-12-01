@@ -16,10 +16,12 @@ export function barrasParametros(parametros) {
     const w = p.ratio === null ? 0 : Math.min(p.ratio, 1.5) / 1.5 * 100;
     const cls = p.estado === 'incumple' ? 'bad' : p.estado === 'vigilar' ? 'warn' : '';
     const sub = p.salida === null ? '' : p.rendimiento !== null ? ` · rend. ${num(p.rendimiento, 0)} %` : ' · sin entrada';
+    // Prueba no realizada ese día → se muestra 0
+    const valor = p.salida === null ? 0 : p.salida;
     return `<div class="param">
       <div class="n"><b>${e(p.nombre)}</b><span>lím. ${num(p.limite, p.decimales)} ${e(p.unidad)}</span></div>
       <div><div class="bar"><i class="${cls}" style="width:${w}%"></i><span class="lim" style="left:${100 / 1.5}%"></span></div></div>
-      <div class="v"><b class="${cls ? 'c-' + cls : ''}">${num(p.salida, p.decimales)}</b><span>${p.salida === null ? 'Sin dato' : pct(p.ratio * 100) + sub}</span></div>
+      <div class="v"><b class="${cls ? 'c-' + cls : p.salida === null ? 'muted' : ''}">${num(valor, p.decimales)}</b><span>${p.salida === null ? 'No realizada ese día' : pct(p.ratio * 100) + sub}</span></div>
     </div>`;
   }).join('') + '<div class="param" style="padding-top:0"><span></span><div class="bar-legend"><span>0</span><span style="margin-left:auto;margin-right:calc(33.3% - 18px)">límite</span><span>150 %</span></div><span></span></div>';
 }
@@ -29,12 +31,14 @@ export function bannerEstado(ev, fecha, planta) {
     ok: ['ok', 'check', 'Efluente conforme', 'Todos los parámetros cumplen el RD 509/1996.'],
     vigilar: ['warn', 'alert', 'Conforme · vigilar', `${ev.nVigilar} parámetro(s) por encima del 85 % del límite.`],
     incumple: ['bad', 'alert', 'Incumplimiento de vertido', `${ev.nIncumple} parámetro(s) superan el límite y no alcanzan el rendimiento mínimo.`],
-    sin_dato: ['mute', 'flask', 'Sin analíticas recientes', 'Registra la primera analítica para ver el estado del efluente.'],
+    sin_dato: fecha
+      ? ['mute', 'flask', 'Sin analítica ese día', 'El último día cargado no tiene resultados de laboratorio del efluente.']
+      : ['mute', 'flask', 'Sin datos recientes', 'Registra una analítica o carga el Excel diario para ver el estado del efluente.'],
   };
   const [c, ic, t, s] = map[ev.estado];
   return `<div class="status ${c}"><div class="dot">${icon(ic, 20)}</div>
     <div><b>${t}</b><span>${s}</span></div>
-    <div class="r muted" style="text-align:right;font-size:12px">${fecha ? 'Muestra del ' + fechaCorta(fecha) : ''}<br>${e(planta || '')}</div></div>`;
+    <div class="r muted" style="text-align:right;font-size:12px">${fecha ? 'Datos del ' + fechaCorta(fecha) : ''}<br>${e(planta || '')}</div></div>`;
 }
 
 export function kpi({ ico, cls = '', lbl, val, unit = '', sub = '' }) {

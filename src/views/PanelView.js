@@ -1,7 +1,7 @@
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { barrasParametros, bannerEstado, kpi, tareaItem, vacio } from '../ui/partials.js';
-import { lineChart, SERIE_COLORES } from '../ui/charts.js';
+import { lineChart, SERIE_COLORES, Chart } from '../ui/charts.js';
 import { num, pct, fechaLarga, fechaCorta, isoDate } from '../utils/format.js';
 
 /** Panel de control: estado del efluente, indicadores, tareas y tendencia. */
@@ -27,8 +27,18 @@ export class PanelView extends View {
           <div class="card-b flush"><div class="list" data-tareas></div></div>
         </section>
       </div>
+      <div class="grid g-2">
+        <section class="card">
+          <div class="card-h"><div><h3>Caudal de entrada</h3><p data-q-sub>Últimos 30 días · m³/d</p></div><div class="r pn-res" data-q-res></div></div>
+          <div class="card-b"><div class="chart-box sm"><canvas data-chart-q aria-label="Caudal de entrada a planta"></canvas></div></div>
+        </section>
+        <section class="card">
+          <div class="card-h"><div><h3>Consumo eléctrico</h3><p data-e-sub>Últimos 30 días · kWh/d</p></div><div class="r pn-res" data-e-res></div></div>
+          <div class="card-b"><div class="chart-box sm"><canvas data-chart-e aria-label="Consumo eléctrico de la planta"></canvas></div></div>
+        </section>
+      </div>
       <section class="card">
-        <div class="card-h"><div><h3>Tendencia 30 días</h3><p>Salida como % del límite legal · línea roja = 100 %</p></div><div class="r legend" data-legend></div></div>
+        <div class="card-h"><div><h3>Tendencia 30 días</h3><p>Salida como % del límite legal · línea roja = 100 % · los días sin dato se estiman</p></div><div class="r legend" data-legend></div></div>
         <div class="card-b"><div class="chart-box"><canvas data-chart aria-label="Tendencia de parámetros de salida"></canvas></div></div>
       </section>`;
 
@@ -39,8 +49,8 @@ export class PanelView extends View {
 
   setPlanta(id) { this.$$('[data-planta]').forEach((b) => b.classList.toggle('on', b.dataset.planta === id)); }
 
-  renderCalidad({ ultima, evaluacion, planta, serie, conformidad30, rendDQO, rendDBO }) {
-    this.$('[data-banner]').innerHTML = bannerEstado(evaluacion, ultima?.fecha, planta.nombre);
+  renderCalidad({ ultimoDia, evaluacion, planta, serie, conformidad30, rendDQO, rendDBO }) {
+    this.$('[data-banner]').innerHTML = bannerEstado(evaluacion, ultimoDia, planta.nombre);
     this.$('[data-params]').innerHTML = barrasParametros(evaluacion.parametros);
     this._kpiCalidad = [
       kpi({ ico: 'shield', lbl: 'Conformidad 30 días', val: conformidad30 === null ? '—' : num(conformidad30, 0), unit: conformidad30 === null ? '' : '%', sub: 'Muestras que cumplen todos los parámetros', cls: conformidad30 !== null && conformidad30 < 95 ? 'warn' : '' }),
@@ -67,6 +77,54 @@ export class PanelView extends View {
     this.$('[data-kpis]').innerHTML = [...this._kpiCalidad, ...this._kpiOps].join('');
   }
 
+  renderExplotacion({ labels, caudal, energia, resumen }) {
+    const per = labels.length ? `${fechaCorta(labels[0])} – ${fechaCorta(labels.at(-1))}` : 'Sin datos';
+    this.$('[data-q-sub]').textContent = `${per} · m³/d`;
+    this.$('[data-e-sub]').textContent = `${per} · kWh/d`;
+    const res = (pares) => pares.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('');
+    this.$('[data-q-res]').innerHTML = res([['Media', num(resumen.qMedia, 0)], ['Último', num(resumen.qUlt, 0)]]);
+    this.$('[data-e-res]').innerHTML = res([['Media', num(resumen.eMedia, 0)], ['kWh/m³', num(resumen.ratio, 2)]]);
+    this.chartQ = this.#serieSimple(this.chartQ, '[data-chart-q]', labels, caudal, { nombre: 'Caudal entrada', unidad: 'm³/d', color: '#2f6fd0', tipo: 'line' });
+    this.chartE = this.#serieSimple(this.chartE, '[data-chart-e]', labels, energia, { nombre: 'Consumo', unidad: 'kWh/d', color: '#c77700', tipo: 'bar' });
+  }
+
+  /** Gráfica de una sola serie con los días estimados marcados. */
+  #serieSimple(prev, sel, labels, { data, estimado }, { nombre, unidad, color, tipo }) {
+    prev?.destroy();
+    const cv = this.$(sel);
+    if (!cv) return null;
+    const hayDatos = data.some((v) => v !== null);
+    const box = cv.parentElement;
+    box.querySelector('.empty')?.remove();
+    cv.style.display = hayDatos ? '' : 'none';
+    if (!hayDatos) { box.insertAdjacentHTML('beforeend', vacio(tipo === 'bar' ? 'trend' : 'drop', 'Sin datos', 'Cárgalos desde «Carga de datos» con el Excel diario.')); return null; }
+    const claro = color + '55';
+    const ch = new Chart(cv, {
+      type: tipo,
+      data: {
+        labels: labels.map(fechaCorta),
+        datasets: [{
+          label: nombre, data,
+          borderColor: color,
+          backgroundColor: tipo === 'bar' ? data.map((_, i) => (estimado[i] ? claro : color)) : color + '1f',
+          fill: tipo === 'line', borderRadius: 4, maxBarThickness: 18,
+          pointRadius: tipo === 'line' ? data.map((_, i) => (estimado[i] ? 0 : 2)) : 0,
+          segment: tipo === 'line' ? { borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [4, 4] : undefined) } : undefined,
+        }],
+      },
+      options: {
+        interaction: { mode: 'index', intersect: false },
+        elements: { line: { tension: 0.35, borderWidth: 2 }, point: { hoverRadius: 4 } },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
+          y: { beginAtZero: tipo === 'bar', grace: '8%', grid: { color: '#edf1f5' }, ticks: { callback: (v) => num(v, 0) } },
+        },
+        plugins: { tooltip: { callbacks: { label: (c) => ` ${nombre}: ${num(c.parsed.y, 0)} ${unidad}${estimado[c.dataIndex] ? ' (estimado)' : ''}` } } },
+      },
+    });
+    return ch;
+  }
+
   #chart({ labels, series }) {
     const cv = this.$('[data-chart]');
     if (!cv) return;
@@ -76,11 +134,12 @@ export class PanelView extends View {
       labels: labels.map(fechaCorta),
       datasets: series.map((s, i) => ({
         label: s.nombre, data: s.data, borderColor: SERIE_COLORES[i], backgroundColor: SERIE_COLORES[i], spanGaps: true,
+        segment: { borderDash: (c) => (s.estimado[c.p0DataIndex] && s.estimado[c.p1DataIndex] ? [4, 4] : undefined) },
       })),
       yMax: 120, yTitle: '% del límite', limite: { value: 100, label: 'Límite' },
     });
-    this.chart.options.plugins.tooltip.callbacks = { label: (c) => ` ${c.dataset.label}: ${num(c.parsed.y, 0)} %` };
+    this.chart.options.plugins.tooltip.callbacks = { label: (c) => ` ${c.dataset.label}: ${num(c.parsed.y, 0)} %${series[c.datasetIndex].estimado[c.dataIndex] ? ' (estimado)' : ''}` };
   }
 
-  destroy() { this.chart?.destroy(); super.destroy(); }
+  destroy() { this.chart?.destroy(); this.chartQ?.destroy(); this.chartE?.destroy(); super.destroy(); }
 }

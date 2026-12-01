@@ -4,9 +4,13 @@ import { AnaliticaModel } from '../models/AnaliticaModel.js';
 import { TareaModel } from '../models/TareaModel.js';
 import { NoConformidadModel } from '../models/NoConformidadModel.js';
 import { ConfigModel } from '../models/ConfigModel.js';
+import { ExplotacionModel } from '../models/ExplotacionModel.js';
 import { evaluarAnalitica, evaluarParametro, conformidadSerie } from '../models/calidad.js';
 import { editarAnalitica } from './shared/analiticaForm.js';
-import { isoDate } from '../utils/format.js';
+import { rellenarHuecos, diasHasta, media } from '../utils/series.js';
+
+const DIAS = 30;          // días que se ven en las gráficas
+const DIAS_CARGA = 60;    // días que se leen (por si el último día cargado es antiguo)
 
 const PLANTA_KEY = 'sgi-planta';
 
@@ -29,8 +33,12 @@ export class PanelController extends Controller {
     });
 
     this.analiticas = this.use(new AnaliticaModel(db));
+    this.explotacion = this.use(new ExplotacionModel(db));
     this.analiticas.on('change', () => this.pintarCalidad());
-    this.analiticas.watchPlanta(this.planta.id, 30);
+    this.explotacion.on('change', () => this.pintarCalidad());
+    this.explotacion.on('error', (e) => console.warn('Explotación:', e));
+    this.analiticas.watchPlanta(this.planta.id, DIAS_CARGA);
+    this.explotacion.watchPlanta(this.planta.id, DIAS_CARGA);
 
     this.tareas = this.use(new TareaModel(db));
     this.nc = this.use(new NoConformidadModel(db));
@@ -45,37 +53,63 @@ export class PanelController extends Controller {
     this.planta = plantas.find((p) => p.id === id) || plantas[0];
     localStorage.setItem(PLANTA_KEY, this.planta.id);
     this.view.setPlanta(this.planta.id);
-    this.analiticas.watchPlanta(this.planta.id, 30);
+    this.analiticas.watchPlanta(this.planta.id, DIAS_CARGA);
+    this.explotacion.watchPlanta(this.planta.id, DIAS_CARGA);
   }
 
   pintarCalidad() {
     const limites = ConfigModel.limites(this.session.config);
-    const ids = this.planta.parametros || Object.keys(limites);
+    const ids = (this.planta.parametros || Object.keys(limites)).filter((id) => limites[id]);
     const items = this.analiticas.items; // desc
-    const ultima = items[0] || null;
+    const explot = this.explotacion.items; // desc
+
+    // Último día con datos subidos (analítica o explotación)
+    const ultimoDia = [items[0]?.fecha, explot[0]?.fecha].filter(Boolean).sort().at(-1) || null;
+    const porFecha = Object.fromEntries(items.map((a) => [a.fecha, a]));
+    const exPorFecha = Object.fromEntries(explot.map((x) => [x.fecha, x]));
+
+    // Efluente del último día: lo que no se analizó ese día se muestra a 0
+    const ultima = ultimoDia ? porFecha[ultimoDia] || null : null;
     const evaluacion = evaluarAnalitica(ultima, limites, ids);
 
-    // Serie 30 días como % del límite
-    const asc = [...items].reverse();
-    const labels = [];
-    for (let i = 29; i >= 0; i--) labels.push(isoDate(new Date(Date.now() - i * 864e5)));
-    const porFecha = Object.fromEntries(asc.map((a) => [a.fecha, a]));
-    const series = ids.filter((id) => limites[id]).map((id) => ({
-      nombre: limites[id].nombre,
-      data: labels.map((f) => {
+    // Ventana de 30 días que termina en el último día cargado
+    const labels = ultimoDia ? diasHasta(ultimoDia, DIAS) : [];
+    const desde = labels[0];
+    const enVentana = items.filter((a) => a.fecha >= desde);
+
+    // Tendencia como % del límite; huecos y ceros se interpolan
+    const series = ids.map((id) => {
+      const bruto = labels.map((f) => {
         const a = porFecha[f];
         const ev = a ? evaluarParametro(limites[id], a.entrada?.[id], a.salida?.[id]) : null;
         return ev && ev.ratio !== null ? Math.round(ev.ratio * 1000) / 10 : null;
-      }),
-    }));
+      });
+      return { nombre: limites[id].nombre, ...rellenarHuecos(bruto) };
+    }).filter((s) => s.data.some((v) => v !== null));
 
-    const evals = items.map((a) => evaluarAnalitica(a, limites, ids)).filter((e) => e.estado !== 'sin_dato');
+    // Caudal de entrada y consumo eléctrico
+    const qBruto = labels.map((f) => exPorFecha[f]?.caudalEntrada ?? porFecha[f]?.caudal ?? null);
+    const eBruto = labels.map((f) => exPorFecha[f]?.consumoKwh ?? null);
+    const caudal = rellenarHuecos(qBruto);
+    const energia = rellenarHuecos(eBruto);
+    const real = (arr) => arr.map((v) => (v ? Number(v) : null));
+    const qReal = real(qBruto), eReal = real(eBruto);
+    const ratios = labels.map((_, i) => (qReal[i] && eReal[i] ? eReal[i] / qReal[i] : null));
+
+    const evals = enVentana.map((a) => evaluarAnalitica(a, limites, ids)).filter((e) => e.estado !== 'sin_dato');
     const conformidad30 = evals.length ? (evals.filter((e) => e.estado !== 'incumple').length / evals.length) * 100 : null;
-    const conf = conformidadSerie(items, limites, ids.filter((i) => ['dqo', 'dbo5'].includes(i)));
+    const conf = conformidadSerie(enVentana, limites, ids.filter((i) => ['dqo', 'dbo5'].includes(i)));
 
     this.view.renderCalidad({
-      ultima, evaluacion, planta: this.planta, serie: { labels, series }, conformidad30,
+      ultima, ultimoDia, evaluacion, planta: this.planta, serie: { labels, series }, conformidad30,
       rendDQO: conf.dqo?.mediaRendimiento ?? null, rendDBO: conf.dbo5?.mediaRendimiento ?? null,
+    });
+    this.view.renderExplotacion({
+      labels, caudal, energia,
+      resumen: {
+        qMedia: media(qReal), qUlt: qReal.at(-1), eMedia: media(eReal), eUlt: eReal.at(-1),
+        ratio: media(ratios), eTotal: eReal.some((v) => v) ? eReal.reduce((s, v) => s + (v || 0), 0) : null,
+      },
     });
   }
 
