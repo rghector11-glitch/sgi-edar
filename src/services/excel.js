@@ -345,6 +345,8 @@ function leerAntigua(ws, cab, sufijos) {
   return out;
 }
 
+const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
 function leerFilas(ws, filaCab, mapa, meta) {
   const hoja = { nombre: meta.nombre, codigo: meta.codigo, antigua: !!meta.antigua, columnas: [...new Set(Object.values(mapa))].filter((k) => k !== 'fecha'), filas: [], avisos: [], sinFecha: 0 };
   const colFecha = Number(Object.keys(mapa).find((c) => mapa[c] === 'fecha'));
@@ -369,13 +371,17 @@ function leerFilas(ws, filaCab, mapa, meta) {
       hay = true;
     }
     if (!hay) continue;
+    // Fila de plantilla sin rellenar: todo a 0 (p. ej. fórmulas de días que aún no han llegado)
+    if (Object.values(v).every((x) => x === 0)) continue;
     const fecha = aFecha(row.getCell(colFecha).value);
     if (!fecha) { hoja.sinFecha++; hoja.avisos.push(`Fila ${r}: tiene datos pero no una fecha válida. Se ignora.`); continue; }
+    if (fecha > hoyIso()) { hoja.futuras = (hoja.futuras || 0) + 1; continue; }
     if (vistas.has(fecha)) hoja.avisos.push(`Fila ${r}: la fecha ${fecha} está repetida; se usa la última.`);
     vistas.add(fecha);
     hoja.filas = hoja.filas.filter((f) => f.fecha !== fecha);
     hoja.filas.push({ fila: r, fecha, v });
   }
   hoja.filas.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (hoja.futuras) hoja.avisos.push(`${hoja.futuras} fila(s) con fecha posterior a hoy. Se ignoran.`);
   return hoja;
 }

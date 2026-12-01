@@ -25,6 +25,31 @@ export class CargaDatosModel extends Model {
     return this.watch('cargas', { orderBy: ['en', 'desc'], limit: n });
   }
 
+  /**
+   * Días guardados sin datos reales (todo a 0 o vacío) o con fecha posterior a hoy.
+   * Devuelve [{ col, id, fecha, planta, motivo }].
+   */
+  async diasVacios(hoy) {
+    const meta = new Set(['planta', 'fecha', 'creadoEn', 'modificadoEn', 'validadoEn', 'actualizadoEn', 'creadoPor', 'modificadoPor', 'validadoPor', 'actualizadoPor', 'validado', 'origen', 'id', 'observaciones']);
+    const hay = (v) => (typeof v === 'number' ? v !== 0 : typeof v === 'string' ? !!v.trim() : v && typeof v === 'object' ? Object.values(v).some(hay) : false);
+    const out = [];
+    for (const col of ['analiticas', 'explotacion']) {
+      const docs = await this.db.query(col, {});
+      docs.forEach((d) => {
+        const futuro = d.fecha > hoy;
+        const vacio = !Object.entries(d).some(([k, v]) => !meta.has(k) && hay(v)) && !(d.observaciones || '').trim();
+        if (futuro || vacio) out.push({ col, id: d.id, fecha: d.fecha, planta: d.planta, motivo: futuro ? 'fecha futura' : 'sin datos' });
+      });
+    }
+    return out.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+  }
+
+  async borrarDias(lista) {
+    for (let i = 0; i < lista.length; i += LOTE) {
+      await this.db.batch(lista.slice(i, i + LOTE).map((d) => ({ type: 'delete', path: `${d.col}/${d.id}` })));
+    }
+  }
+
   /** Asigna cada hoja a una línea: por código, id o nombre. */
   static asignar(hojas, lineas) {
     return hojas.map((h) => {

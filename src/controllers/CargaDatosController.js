@@ -16,13 +16,31 @@ export class CargaDatosController extends Controller {
       cargar: () => this.cargar(),
       cancelar: () => this.reiniciar(),
       otra: () => this.reiniciar(),
+      limpiar: () => this.limpiarVacios(),
     });
     const verHistorial = this.can('datos.historial');
-    this.view.render({ verHistorial, lineas: this.lineas, anio: new Date().getFullYear() });
+    this.view.render({ verHistorial, lineas: this.lineas, anio: new Date().getFullYear(), puedeLimpiar: this.session.rol === 'admin' });
     if (verHistorial) {
       this.model.on('change', (items) => this.view.renderHistorial(items));
       this.model.watchCargas();
     }
+  }
+
+  /** Borra los días guardados con todo a 0 o con fecha futura (filas de plantilla sin rellenar). */
+  async limpiarVacios() {
+    const hoy = new Date().toLocaleDateString('sv-SE');
+    const lista = await this.run(() => this.model.diasVacios(hoy));
+    if (!lista) return;
+    if (!lista.length) return this.ctx.toast.ok('No hay días vacíos ni con fecha futura.');
+    const nombre = (id) => this.lineas.find((l) => l.id === id)?.nombre || id;
+    const futuros = lista.filter((d) => d.motivo === 'fecha futura').length;
+    const rango = `${lista[0].fecha.split('-').reverse().join('/')} – ${lista.at(-1).fecha.split('-').reverse().join('/')}`;
+    const lineas = [...new Set(lista.map((d) => nombre(d.planta)))].join(', ');
+    const ok = await this.ctx.modal.confirm(
+      `Se van a borrar ${lista.length} registro(s) sin datos reales (todo a 0 o vacío)${futuros ? `, de ellos ${futuros} con fecha posterior a hoy` : ''}.\n\nFechas: ${rango}\nLíneas: ${lineas}\n\nLos días con algún dato no se tocan.`,
+      { peligro: true, ok: `Borrar ${lista.length}`, titulo: 'Limpiar días vacíos' });
+    if (!ok) return;
+    await this.run(() => this.model.borrarDias(lista), `${lista.length} registro(s) borrados.`);
   }
 
   reiniciar() {

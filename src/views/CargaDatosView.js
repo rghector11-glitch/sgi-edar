@@ -8,13 +8,14 @@ const ESTADO = { nuevo: ['ok', 'Nuevo'], cambia: ['warn', 'Cambia'], igual: ['mu
 
 /** Carga del Excel diario: subir, revisar y repartir. */
 export class CargaDatosView extends View {
-  render({ verHistorial, lineas, anio }) {
+  render({ verHistorial, lineas, anio, puedeLimpiar }) {
     this.root.innerHTML = this.html`
       <div class="page-head">
         <div class="t"><h2>Carga de datos</h2><p>Sube el Excel diario y la aplicación reparte cada dato a su sitio</p></div>
         <div class="actions">
           <select class="select" data-anio aria-label="Año de la plantilla">${raw([anio - 1, anio, anio + 1].map((a) => `<option ${a === anio ? 'selected' : ''}>${a}</option>`).join(''))}</select>
           <button class="btn btn-ghost" data-act="plantilla">${raw(icon('download', 16))} Descargar plantilla</button>
+          ${raw(puedeLimpiar ? `<button class="btn btn-ghost" data-act="limpiar" title="Borra los días guardados con todo a 0 o con fecha posterior a hoy">${icon('trash', 16)} Limpiar días vacíos</button>` : '')}
         </div>
       </div>
 

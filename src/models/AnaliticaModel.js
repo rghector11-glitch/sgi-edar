@@ -18,6 +18,15 @@ export class AnaliticaModel extends Model {
     });
   }
 
+  /** Últimas `n` analíticas cargadas de una planta, sean de la fecha que sean. */
+  watchUltimas(planta, n = 60) {
+    this.stop();
+    return this.watch('analiticas', {
+      where: [['planta', '==', planta], ['fecha', '<=', isoDate()]],
+      orderBy: ['fecha', 'desc'], limit: n,
+    });
+  }
+
   get ultima() { return this.items[0] || null; }
 
   async guardar({ planta, fecha, entrada, salida, extra, caudal, observaciones }, firma, existente) {

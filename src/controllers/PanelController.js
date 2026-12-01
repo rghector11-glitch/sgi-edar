@@ -9,8 +9,15 @@ import { evaluarAnalitica, evaluarParametro, conformidadSerie } from '../models/
 import { editarAnalitica } from './shared/analiticaForm.js';
 import { rellenarHuecos, diasHasta, media } from '../utils/series.js';
 
+/** ¿Tiene el documento algún valor numérico distinto de 0? */
+const CAMPOS_META = new Set(['planta', 'fecha', 'creadoEn', 'modificadoEn', 'validadoEn', 'actualizadoEn', 'creadoPor', 'modificadoPor', 'validadoPor', 'actualizadoPor', 'validado', 'origen', 'id']);
+function conDatos(doc) {
+  const hay = (v) => (typeof v === 'number' ? v !== 0 : v && typeof v === 'object' ? Object.values(v).some(hay) : false);
+  return Object.entries(doc || {}).some(([k, v]) => !CAMPOS_META.has(k) && hay(v));
+}
+
 const DIAS = 30;          // días que se ven en las gráficas
-const DIAS_CARGA = 60;    // días que se leen (por si el último día cargado es antiguo)
+const DIAS_CARGA = 60;    // últimos días cargados que se leen, sean de la fecha que sean
 
 const PLANTA_KEY = 'sgi-planta';
 
@@ -36,9 +43,11 @@ export class PanelController extends Controller {
     this.explotacion = this.use(new ExplotacionModel(db));
     this.analiticas.on('change', () => this.pintarCalidad());
     this.explotacion.on('change', () => this.pintarCalidad());
-    this.explotacion.on('error', (e) => console.warn('Explotación:', e));
-    this.analiticas.watchPlanta(this.planta.id, DIAS_CARGA);
-    this.explotacion.watchPlanta(this.planta.id, DIAS_CARGA);
+    const avisar = (que) => (e) => this.ctx.toast.error(`No se pudieron leer ${que}: ${e?.message || e}`);
+    this.analiticas.on('error', avisar('las analíticas'));
+    this.explotacion.on('error', avisar('los datos de explotación (caudal y energía)'));
+    this.analiticas.watchUltimas(this.planta.id, DIAS_CARGA);
+    this.explotacion.watchUltimos(this.planta.id, DIAS_CARGA);
 
     this.tareas = this.use(new TareaModel(db));
     this.nc = this.use(new NoConformidadModel(db));
@@ -53,8 +62,8 @@ export class PanelController extends Controller {
     this.planta = plantas.find((p) => p.id === id) || plantas[0];
     localStorage.setItem(PLANTA_KEY, this.planta.id);
     this.view.setPlanta(this.planta.id);
-    this.analiticas.watchPlanta(this.planta.id, DIAS_CARGA);
-    this.explotacion.watchPlanta(this.planta.id, DIAS_CARGA);
+    this.analiticas.watchUltimas(this.planta.id, DIAS_CARGA);
+    this.explotacion.watchUltimos(this.planta.id, DIAS_CARGA);
   }
 
   pintarCalidad() {
@@ -64,7 +73,8 @@ export class PanelController extends Controller {
     const explot = this.explotacion.items; // desc
 
     // Último día con datos subidos (analítica o explotación)
-    const ultimoDia = [items[0]?.fecha, explot[0]?.fecha].filter(Boolean).sort().at(-1) || null;
+    // (se ignoran días guardados con todo a 0 o vacío)
+    const ultimoDia = [items.find(conDatos)?.fecha, explot.find(conDatos)?.fecha].filter(Boolean).sort().at(-1) || null;
     const porFecha = Object.fromEntries(items.map((a) => [a.fecha, a]));
     const exPorFecha = Object.fromEntries(explot.map((x) => [x.fecha, x]));
 
