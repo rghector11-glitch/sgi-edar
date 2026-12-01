@@ -118,8 +118,8 @@ export class SeguridadModel extends Model {
       try {
         const s = await fs.getDoc(fs.doc(db, 'config/publico'));
         const campos = s.exists() ? Object.keys(s.data()) : [];
-        const extra = campos.filter((c) => !['nombre', 'instalada', 'apariencia', 'actualizadoEn', 'actualizadoPor', 'creadoEn'].includes(c));
-        g.items.push({ t: 'Leer: nombre público de la instalación', estado: extra.length ? 'warn' : 'ok', det: extra.length ? `Es legible por diseño, pero contiene campos que no deberían ser públicos: ${extra.join(', ')}.` : 'Permitido por diseño: solo el nombre que se ve en la pantalla de acceso.' });
+        const extra = campos.filter((c) => !['nombre', 'instalado', 'instalada', 'apariencia', 'actualizadoEn', 'actualizadoPor', 'creadoEn'].includes(c));
+        g.items.push({ t: 'Leer: nombre público de la instalación', estado: extra.length ? 'warn' : 'ok', det: extra.length ? `Es legible por diseño, pero contiene campos que no deberían ser públicos: ${extra.join(', ')}.` : 'Permitido por diseño: solo el nombre de la planta (se ve en la pantalla de acceso) y la marca de «instalada».' });
       } catch (e) { g.items.push({ t: 'Leer: nombre público de la instalación', estado: 'ok', det: 'Bloqueado (más restrictivo de lo necesario).' }); }
 
       for (const x of LECTURAS) {
