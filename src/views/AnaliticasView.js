@@ -1,3 +1,4 @@
+import { marca } from '../ui/apariencia.js';
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { estadoTag, tag, vacio } from '../ui/partials.js';
@@ -85,7 +86,7 @@ export class AnaliticasView extends View {
     this.chart?.destroy();
     this.chartR?.destroy();
     this.chart = this.#grafica('[data-chart]', labels, sal, {
-      nombre: 'Salida', unidad: param.unidad, dec: param.decimales, color: '#0e9f8e',
+      nombre: 'Salida', unidad: param.unidad, dec: param.decimales, color: marca(),
       malo: (v) => v > param.limite, yMax: param.limite * 1.3,
       limite: { value: param.limite, label: `Límite ${num(param.limite, param.decimales)}` },
     });

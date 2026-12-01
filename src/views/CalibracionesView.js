@@ -1,3 +1,4 @@
+import { marca } from '../ui/apariencia.js';
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { kpi, vacio, tag } from '../ui/partials.js';
@@ -198,7 +199,7 @@ export class CalibracionesView extends View {
       data: {
         labels: rs.map((r) => fechaCorta(r.fecha)),
         datasets: [
-          { label: 'Desviación %', data: rs.map((r) => r.desvMaxPct), borderColor: '#0e9f8e', pointBackgroundColor: rs.map((r) => (r.resultado === 'bad' ? '#d6363d' : r.resultado === 'warn' ? '#c77700' : '#0e9f8e')), pointRadius: 4, tension: 0.2 },
+          { label: 'Desviación %', data: rs.map((r) => r.desvMaxPct), borderColor: marca(), pointBackgroundColor: rs.map((r) => (r.resultado === 'bad' ? '#d6363d' : r.resultado === 'warn' ? '#c77700' : '#0e9f8e')), pointRadius: 4, tension: 0.2 },
           { label: 'Apto', data: banda(umb.ok), borderColor: 'rgba(199,119,0,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1 },
           { label: '', data: banda(-umb.ok), borderColor: 'rgba(199,119,0,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1 },
           { label: 'No apto', data: banda(umb.warn), borderColor: 'rgba(214,54,61,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1 },

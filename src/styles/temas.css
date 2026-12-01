@@ -1,0 +1,126 @@
+/* ── Temas · SGI EDAR ──────────────────────────────────────────
+   Se combinan cuatro atributos en <html>:
+     data-paleta  = agua (por defecto) · oceano · grafito · volcan
+     data-estilo  = suave (por defecto) · nitido · acento
+     data-modo    = claro · oscuro   (el modo «auto» lo resuelve apariencia.js)
+     data-graficas= curvas · rectas · relleno   (lo aplica apariencia.js en Chart.js)
+   Solo cambian variables y detalles visuales: ningún módulo se toca. */
+
+/* ── Paletas ─────────────────────────────────────────────── */
+:root[data-paleta="oceano"] {
+  --brand-50: #eef5fd; --brand-100: #d6e7fb; --brand-200: #aecdf6;
+  --brand-500: #1f6fd1; --brand-600: #195cb0; --brand-700: #154b8f;
+  --brand-grad: linear-gradient(120deg, #123f82 0%, #1f6fd1 50%, #36a3dc 100%);
+  --ring: rgba(31, 111, 209, .16);
+}
+:root[data-paleta="grafito"] {
+  --brand-50: #f0f1fb; --brand-100: #e0e2f7; --brand-200: #c2c6ef;
+  --brand-500: #4f5bd5; --brand-600: #424cb8; --brand-700: #353d96;
+  --brand-grad: linear-gradient(120deg, #232a3d 0%, #3a4370 45%, #4f5bd5 100%);
+  --ring: rgba(79, 91, 213, .16);
+  --bg: #f3f4f7;
+}
+:root[data-paleta="volcan"] {
+  --brand-50: #fdf2ec; --brand-100: #fae0d3; --brand-200: #f3bfa6;
+  --brand-500: #c2562b; --brand-600: #a64822; --brand-700: #873a1c;
+  --brand-grad: linear-gradient(120deg, #6e2912 0%, #c2562b 50%, #e3a03b 100%);
+  --ring: rgba(194, 86, 43, .16);
+  --bg: #f7f5f3;
+}
+
+/* ── Estilo «Nítido»: esquinas pequeñas, sin sombras, líneas marcadas ── */
+:root[data-estilo="nitido"] {
+  --r-sm: 4px; --r: 6px; --r-lg: 8px;
+  --sh-1: none;
+  --sh-2: 0 4px 14px rgba(16, 24, 40, .08);
+  --kpi-borde: 1px solid var(--line-2);
+}
+:root[data-estilo="nitido"] .card { border-color: var(--line-2); }
+:root[data-estilo="nitido"] .btn, :root[data-estilo="nitido"] .select, :root[data-estilo="nitido"] .input,
+:root[data-estilo="nitido"] .field input, :root[data-estilo="nitido"] .field select, :root[data-estilo="nitido"] .field textarea,
+:root[data-estilo="nitido"] .search input, :root[data-estilo="nitido"] .seg { border-radius: 6px; }
+:root[data-estilo="nitido"] .seg button { border-radius: 4px; }
+:root[data-estilo="nitido"] .kpi .ico, :root[data-estilo="nitido"] .tag, :root[data-estilo="nitido"] .pr-chip,
+:root[data-estilo="nitido"] .inv-chip { border-radius: 4px; }
+:root[data-estilo="nitido"] .kpi:hover { transform: none; }
+:root[data-estilo="nitido"] .nav a { border-radius: 6px; }
+:root[data-estilo="nitido"] .card-h h3 { text-transform: uppercase; font-size: 12.5px; letter-spacing: .06em; }
+
+/* ── Estilo «Acento»: KPI con franja de color e iconos rellenos ── */
+:root[data-estilo="acento"] .kpi { border-top: 4px solid var(--brand-500); }
+:root[data-estilo="acento"] .kpi .ico { background: var(--brand-500); color: #fff; }
+:root[data-estilo="acento"] .kpi .ico.warn { background: var(--warn); color: #fff; }
+:root[data-estilo="acento"] .kpi .ico.bad { background: var(--bad); color: #fff; }
+:root[data-estilo="acento"] .kpi .ico.info { background: var(--info); color: #fff; }
+:root[data-estilo="acento"] .kpi .val { color: var(--brand-700); }
+:root[data-estilo="acento"] .card-h h3 { display: flex; align-items: center; gap: 8px; }
+:root[data-estilo="acento"] .card-h h3::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--brand-500); flex-shrink: 0; }
+:root[data-estilo="acento"] .nav a.active, :root[data-estilo="acento"] .nav a[aria-current="page"] { background: var(--brand-500); color: #fff; }
+:root[data-estilo="acento"] .nav a.active .ic, :root[data-estilo="acento"] .nav a[aria-current="page"] .ic { color: #fff; }
+:root[data-estilo="acento"] .page-head .t h2 { position: relative; padding-bottom: 6px; }
+:root[data-estilo="acento"] .page-head .t h2::after { content: ''; position: absolute; left: 0; bottom: 0; width: 42px; height: 3px; border-radius: 2px; background: var(--brand-grad); }
+
+/* ── Modo oscuro (para la vista cansada y los turnos de noche) ── */
+:root[data-modo="oscuro"] {
+  color-scheme: dark;
+  --bg: #0f1622; --surface: #172131; --soft: #1c2738;
+  --line: #263347; --line-2: #33435b;
+  --ink: #e6edf6; --ink-2: #b4c0d0; --mute: #8595aa;
+
+  --brand-50: color-mix(in srgb, var(--brand-500) 16%, #172131);
+  --brand-100: color-mix(in srgb, var(--brand-500) 26%, #172131);
+  --brand-200: color-mix(in srgb, var(--brand-500) 45%, #172131);
+  --brand-700: color-mix(in srgb, var(--brand-500) 55%, #ffffff);
+
+  --ok: #43c483;   --ok-bg: rgba(67, 196, 131, .14);
+  --warn: #f0a43a; --warn-bg: rgba(240, 164, 58, .14);
+  --bad: #f2676d;  --bad-bg: rgba(242, 103, 109, .15);
+  --info: #5f9ff2; --info-bg: rgba(95, 159, 242, .15);
+  --violet: #a08cf2; --violet-bg: rgba(160, 140, 242, .15);
+
+  --hover: #1d2a3d; --chip: #223048; --track: #26344c; --scroll: #34445e;
+  --skel-a: #1c2738; --skel-b: #24324a;
+  --topbar: rgba(23, 33, 49, .88);
+  --nav-ico: #7d8ca3;
+  --scrim: rgba(0, 0, 0, .55);
+  --ok-line: rgba(67, 196, 131, .35);   --ok-ink: #86e0b2;
+  --warn-line: rgba(240, 164, 58, .4);  --warn-ink: #f7c67f;
+  --bad-line: rgba(242, 103, 109, .4);  --bad-ink: #f7a1a5;
+  --info-line: rgba(95, 159, 242, .4);  --info-ink: #a5c8f8;
+  --sms-bg: rgba(67, 196, 131, .1);     --sms-line: rgba(67, 196, 131, .3);
+
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .35);
+  --sh-2: 0 8px 24px rgba(0, 0, 0, .4);
+  --sh-3: 0 24px 60px rgba(0, 0, 0, .55);
+}
+:root[data-modo="oscuro"] .toast { background: #263449; color: #e6edf6; }
+:root[data-modo="oscuro"] .toast-error { background: #7d1d22; }
+:root[data-modo="oscuro"] .btn-primary { color: #fff; }
+:root[data-modo="oscuro"] .chip { background: var(--chip); color: var(--ink-2); }
+:root[data-modo="oscuro"] .chip.gp { background: rgba(160, 110, 220, .18); color: #d3b5f5; }
+:root[data-modo="oscuro"] .chip.gn { background: rgba(230, 90, 120, .16); color: #f3a7b8; }
+:root[data-modo="oscuro"] .chip.np { background: rgba(110, 130, 230, .18); color: #b4c0f5; }
+:root[data-modo="oscuro"] .chip.nn { background: rgba(200, 170, 100, .16); color: #e5cf98; }
+:root[data-modo="oscuro"] .chip.s { background: rgba(220, 190, 40, .16); color: #eedc85; }
+:root[data-modo="oscuro"] img:not(.leaflet-tile) { opacity: .94; }
+/* Mapa: teselas oscuras sin tocar los marcadores */
+:root[data-modo="oscuro"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+:root[data-modo="oscuro"] .leaflet-container { background: #0f1622; }
+:root[data-modo="oscuro"] .leaflet-popup-content-wrapper, :root[data-modo="oscuro"] .leaflet-popup-tip { background: var(--surface); color: var(--ink); }
+:root[data-modo="oscuro"] .leaflet-control-zoom a { background: var(--surface); color: var(--ink); border-color: var(--line); }
+/* En modo oscuro las impresiones siguen saliendo en papel blanco */
+:root[data-modo="oscuro"] body.printing { color-scheme: light; }
+
+/* ── Selector de apariencia ──────────────────────────────── */
+.ap-grupo + .ap-grupo { margin-top: 18px; }
+.ap-grupo > b { display: block; font-size: 12.5px; color: var(--ink-2); margin-bottom: 8px; }
+.ap-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ap-op { border: 2px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px; text-align: left; cursor: pointer; color: var(--ink); display: flex; flex-direction: column; gap: 8px; transition: border-color .15s; }
+.ap-op:hover { border-color: var(--line-2); }
+.ap-op.on { border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--ring); }
+.ap-op span { font-weight: 700; font-size: 13px; }
+.ap-op small { color: var(--mute); font-size: 11.5px; line-height: 1.35; }
+.ap-sw { display: flex; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(0, 0, 0, .08); }
+.ap-sw i { flex: 1; }
+.ap-mini { height: 40px; border-radius: 6px; background: var(--soft); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.ap-nota { margin-top: 16px; font-size: 12px; color: var(--mute); }

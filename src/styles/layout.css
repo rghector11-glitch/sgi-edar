@@ -18,7 +18,7 @@
   color: var(--ink-2); font-weight: 600; font-size: 13.5px; position: relative;
   transition: background .15s, color .15s;
 }
-.nav a .ic { color: #8b97a8; transition: color .15s; }
+.nav a .ic { color: var(--nav-ico); transition: color .15s; }
 .nav a:hover { background: var(--soft); color: var(--ink); }
 .nav a.active { background: var(--brand-50); color: var(--brand-700); }
 .nav a.active .ic { color: var(--brand-500); }
@@ -33,7 +33,7 @@
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar {
   height: var(--topbar-h); position: sticky; top: 0; z-index: 30;
-  background: rgba(255, 255, 255, .86); backdrop-filter: saturate(1.4) blur(10px);
+  background: var(--topbar); backdrop-filter: saturate(1.4) blur(10px);
   border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 14px; padding: 0 28px;
 }

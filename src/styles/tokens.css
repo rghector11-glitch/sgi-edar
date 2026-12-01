@@ -25,6 +25,23 @@
   --info: #2f6fd0;  --info-bg: #e9f1fd;
   --violet: #6d4fd1; --violet-bg: #efebfc;
 
+  /* Superficies auxiliares (cambian en modo oscuro) */
+  --hover:    #fafcfd;   /* fila de tabla al pasar el ratón */
+  --chip:     #eef1f5;   /* fondo de etiquetas neutras y selectores */
+  --track:    #edf1f5;   /* fondo de barras de progreso */
+  --scroll:   #cfd7e2;
+  --skel-a:   #eef2f6;  --skel-b: #f7f9fb;
+  --topbar:   rgba(255, 255, 255, .86);
+  --nav-ico:  #8b97a8;
+  --scrim:    rgba(15, 25, 40, .4);
+  --ok-line: #bfe6cc;   --ok-ink: #17663d;
+  --warn-line: #f2d6a2; --warn-ink: #7a4a00;
+  --bad-line: #f4c2c4;  --bad-ink: #8e1b21;
+  --info-line: #c9dcf7; --info-ink: #1f4f99;
+  --sms-bg: #e9f7ec;    --sms-line: #bfe3c8;
+  --ring: rgba(14, 159, 142, .15);
+  --kpi-borde: 1px solid var(--line);
+
   --r-sm: 8px;
   --r:    12px;
   --r-lg: 16px;

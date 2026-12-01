@@ -3,6 +3,10 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/components.css';
 import './styles/biologia.css';
+import './styles/temas.css';
+import { aplicar as aplicarApariencia, fijarInstalacion } from './ui/apariencia.js';
+
+aplicarApariencia();
 
 import { APP_NAME } from './config/app.config.js';
 import { crearServicios } from './services/index.js';
@@ -61,6 +65,7 @@ class App {
       }
       session.set({ user, perfil });
       session.setConfig(await db.get(ConfigModel.PATH).catch(() => null));
+      fijarInstalacion(session.config?.apariencia);
       new AccesoModel(db).registrar(session.firma()).catch(() => {});
       if (!location.hash) location.hash = '/panel';
       this.mostrar(ShellController);

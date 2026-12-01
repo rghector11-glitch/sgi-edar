@@ -82,6 +82,8 @@ export class ShellView extends View {
     pop.innerHTML = `
       <div class="head"><span class="avatar lg r-${user.rol}">${iniciales(user.nombre)}</span>
         <div><b>${this.html`${user.nombre}`}</b><small>${this.html`${user.email}`}</small><span class="tag ${user.rolColor} plain" style="margin-top:4px">${user.rolNombre}</span></div></div>
+      <button data-act="apariencia">${icon('settings', 16)} Apariencia y modo oscuro</button>
+      <button data-act="modo">${icon(document.documentElement.dataset.modo === 'oscuro' ? 'sun' : 'moon', 16)} ${document.documentElement.dataset.modo === 'oscuro' ? 'Modo claro' : 'Modo oscuro'}</button>
       <button data-act="password">${icon('key', 16)} Cambiar contraseña</button>
       <button data-act="logout" class="danger">${icon('logout', 16)} Cerrar sesión</button>`;
     this.$('.main').appendChild(pop);

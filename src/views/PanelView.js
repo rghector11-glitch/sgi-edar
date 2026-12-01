@@ -129,7 +129,7 @@ export class PanelView extends View {
         elements: { line: { tension: 0.35, borderWidth: 2 }, point: { hoverRadius: 4 } },
         scales: {
           x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
-          y: { beginAtZero: tipo === 'bar', grace: '8%', grid: { color: '#edf1f5' }, ticks: { callback: (v) => num(v, 0) } },
+          y: { beginAtZero: tipo === 'bar', grace: '8%', ticks: { callback: (v) => num(v, 0) } },
         },
         plugins: { tooltip: { callbacks: { label: (c) => ` ${nombre}: ${num(c.parsed.y, 0)} ${unidad}${estimado[c.dataIndex] ? ' (estimado)' : ''}` } } },
       },

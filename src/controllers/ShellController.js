@@ -9,6 +9,8 @@ import { ConfigModel } from '../models/ConfigModel.js';
 import { CalibracionModel } from '../models/CalibracionModel.js';
 import { InventarioModel } from '../models/InventarioModel.js';
 import { ColectoresModel } from '../models/ColectoresModel.js';
+import { OPCIONES, aplicar, efectiva, propia, guardarPropia, fijarInstalacion } from '../ui/apariencia.js';
+import { icon } from '../ui/icons.js';
 
 /**
  * Controlador de la estructura principal (una vez iniciada la sesión):
@@ -21,6 +23,8 @@ export class ShellController extends Controller {
     this.view = new ShellView(container).bind({
       logout: () => this.ctx.logout(),
       password: () => this.cambiarPassword(),
+      apariencia: () => this.apariencia(),
+      modo: () => { const oscuro = document.documentElement.dataset.modo === 'oscuro'; guardarPropia({ ...(propia() || efectiva()), modo: oscuro ? 'claro' : 'oscuro' }); this.repintar(); },
       'reset-demo': async () => {
         if (await this.ctx.modal.confirm('Se borrarán los cambios y se cargarán de nuevo los datos de ejemplo.', { titulo: 'Reiniciar demostración', ok: 'Reiniciar' })) {
           await this.ctx.resetDemo();
@@ -38,7 +42,16 @@ export class ShellController extends Controller {
 
     // Configuración en tiempo real (nombre, plantas, límites)
     const cfg = this.use(new ConfigModel(this.ctx.db));
-    cfg.on('change', (c) => { if (c) { session.setConfig(c); this.view.setPlanta(c.nombre || ''); } });
+    cfg.on('change', (c) => {
+      if (!c) return;
+      session.setConfig(c);
+      this.view.setPlanta(c.nombre || '');
+      const antes = JSON.stringify(efectiva());
+      fijarInstalacion(c.apariencia);
+      if (JSON.stringify(efectiva()) !== antes) this.repintar();
+    });
+    this._onAp = () => this.repintar();
+    window.addEventListener('sgi-apariencia', this._onAp);
     cfg.watchDoc();
 
     // Contadores del menú
@@ -74,6 +87,50 @@ export class ShellController extends Controller {
     this.router.start();
   }
 
+  /** Vuelve a pintar la sección actual (las gráficas toman los colores nuevos). */
+  repintar() { this.ctx.router?.resolve(); }
+
+  /** Selector de apariencia con vista previa en directo. */
+  apariencia() {
+    const esAdmin = this.session.rol === 'admin';
+    let sel = { ...efectiva() };
+    const grupo = (k, titulo) => `<div class="ap-grupo"><b>${titulo}</b><div class="ap-ops">${OPCIONES[k].map((o) => `
+      <button type="button" class="ap-op ${sel[k] === o.k ? 'on' : ''}" data-g="${k}" data-v="${o.k}">
+        ${o.sw ? `<div class="ap-sw">${o.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</div>` : ''}
+        <span>${o.t}</span><small>${o.d}</small></button>`).join('')}</div></div>`;
+    const cuerpo = () => grupo('modo', 'Modo') + grupo('paleta', 'Paleta de colores') + grupo('estilo', 'Detalles (bordes, KPI, tarjetas)') + grupo('graficas', 'Gráficas')
+      + `<p class="ap-nota">Los cambios se ven al momento detrás de esta ventana. «Guardar para mí» solo afecta a este navegador${esAdmin ? '; «Guardar para todos» la deja como apariencia de la instalación para todos los usuarios' : ''}. Los informes impresos siempre salen en blanco.</p>`;
+    const m = this.ctx.modal.open({
+      titulo: 'Apariencia', subtitulo: 'Colores, detalles, gráficas y modo oscuro', ancho: 720, body: cuerpo(),
+      acciones: `<button class="btn btn-ghost" data-ap="reset">Usar la de la instalación</button>
+        ${esAdmin ? `<button class="btn btn-ghost" data-ap="todos">${icon('users', 15)} Guardar para todos</button>` : ''}
+        <button class="btn btn-primary" data-ap="mia">${icon('check', 15)} Guardar para mí</button>`,
+    });
+    let guardado = false;
+    m.el.addEventListener('click', async (ev) => {
+      const op = ev.target.closest('[data-g]');
+      if (op) {
+        sel[op.dataset.g] = op.dataset.v;
+        aplicar(sel);
+        m.el.querySelectorAll(`[data-g="${op.dataset.g}"]`).forEach((b) => b.classList.toggle('on', b === op));
+        this.repintar();
+        return;
+      }
+      const a = ev.target.closest('[data-ap]')?.dataset.ap;
+      if (!a) return;
+      guardado = true;
+      if (a === 'reset') { guardarPropia(null); this.ctx.toast.ok('Apariencia de la instalación restablecida.'); }
+      if (a === 'mia') { guardarPropia(sel); this.ctx.toast.ok('Apariencia guardada en este navegador.'); }
+      if (a === 'todos') {
+        const ok = await this.run(() => new ConfigModel(this.ctx.db).guardarApariencia(sel, this.session.firma()), 'Apariencia guardada para toda la instalación.');
+        if (ok) { guardarPropia(null); fijarInstalacion(sel); }
+      }
+      m.close();
+      this.repintar();
+    });
+    m.onClose = () => { if (!guardado) { aplicar(); this.repintar(); } };
+  }
+
   async cambiarPassword() {
     const d = await this.ctx.modal.form({
       titulo: 'Cambiar contraseña', ancho: 440, textoEnviar: 'Cambiar',
@@ -88,6 +145,7 @@ export class ShellController extends Controller {
   }
 
   destroy() {
+    window.removeEventListener('sgi-apariencia', this._onAp);
     this.offRoute?.();
     this.router?.stop();
     super.destroy();

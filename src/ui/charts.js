@@ -30,7 +30,7 @@ export function lineChart(canvas, { labels, datasets, yMax, yTitle, limite }) {
       elements: { point: { radius: 0, hoverRadius: 4 }, line: { tension: 0.3, borderWidth: 2 } },
       scales: {
         x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
-        y: { beginAtZero: true, suggestedMax: yMax, title: { display: !!yTitle, text: yTitle }, grid: { color: '#edf1f5' } },
+        y: { beginAtZero: true, suggestedMax: yMax, title: { display: !!yTitle, text: yTitle } },
       },
       plugins: { limite: limite ? { value: limite.value, label: limite.label } : false },
     },

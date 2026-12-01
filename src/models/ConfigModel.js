@@ -10,6 +10,12 @@ export class ConfigModel extends Model {
     return this.db.get(ConfigModel.PATH);
   }
 
+  /** Apariencia por defecto de la instalación (solo administrador). */
+  async guardarApariencia(apariencia, firma) {
+    await this.db.set(ConfigModel.PATH, { apariencia, actualizadoPor: firma, actualizadoEn: this.db.now() }, { merge: true });
+    return true;
+  }
+
   watchDoc() {
     this._unsubs.push(this.db.subscribeDoc(ConfigModel.PATH, (c) => {
       this.config = c;

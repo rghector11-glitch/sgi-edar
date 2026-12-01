@@ -18,7 +18,7 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; border-radius: 6px; }
 ::selection { background: var(--brand-100); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #cfd7e2; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .mono { font-family: var(--mono); }
 .muted { color: var(--mute); }
@@ -36,4 +36,4 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 .spinner { width: 22px; height: 22px; border: 2.5px solid var(--brand-100); border-top-color: var(--brand-500); border-radius: 50%; animation: spin .8s linear infinite; }
-.skeleton { background: linear-gradient(90deg, #eef2f6 0, #f7f9fb 50%, #eef2f6 100%); background-size: 800px 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--r-sm); }
+.skeleton { background: linear-gradient(90deg, var(--skel-a) 0, var(--skel-b) 50%, var(--skel-a) 100%); background-size: 800px 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--r-sm); }

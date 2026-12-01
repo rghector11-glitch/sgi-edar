@@ -1,3 +1,4 @@
+import { marca } from '../ui/apariencia.js';
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml as e, num, fechaCorta, fechaLarga } from '../utils/format.js';
@@ -174,11 +175,11 @@ export class ReactorView extends View {
       data: {
         labels: lista.map((x) => fechaCorta(x.fecha)),
         datasets: [
-          { label: m.t, data, borderColor: '#0e9f8e', backgroundColor: '#0e9f8e', fill: false, tension: 0.3, spanGaps: true,
+          { label: m.t, data, borderColor: marca(), backgroundColor: marca(), fill: false, tension: 0.3, spanGaps: true,
             pointRadius: data.map((_, i) => (estimado[i] ? 0 : 2)),
             segment: {
               borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [5, 5] : undefined),
-              borderColor: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? 'rgba(14,159,142,.55)' : undefined),
+              borderColor: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? marca() + '8c' : undefined),
             } },
           ...(rg && rg.min > 0 ? [{ label: 'mín.', data: banda(rg.min), borderColor: 'rgba(199,119,0,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1.2, fill: false }] : []),
           ...(rg ? [{ label: 'máx.', data: banda(rg.max), borderColor: 'rgba(214,54,61,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1.2, fill: false }] : []),
