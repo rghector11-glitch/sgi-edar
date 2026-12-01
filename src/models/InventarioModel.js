@@ -1,5 +1,6 @@
 import { Model } from '../core/Model.js';
 import { diasHasta, isoDate } from '../utils/format.js';
+import { prevision, consumoReal } from './inventario/prevision.js';
 
 export const UNIDADES = ['ud', 'kg', 'g', 'L', 'mL', 'sacos', 'cajas', 'bidones', 'garrafas', 'rollos', 'm', 'pares', 'botes', 'kits'];
 export const CATEGORIAS = ['Reactivos', 'Consumibles laboratorio', 'Productos químicos', 'Repuestos', 'Herramientas', 'EPI', 'Limpieza', 'Oficina', 'Otros'];
@@ -42,9 +43,11 @@ export function estadoCaducidad(a) {
 /**
  * Inventario de almacenes: artículos, movimientos de stock y pedidos al supervisor.
  *  - almacenes/{id}          { nombre, orden }
- *  - articulos/{id}          { nombre, categoria, almacen, cantidad, minimo, unidad, proveedor, referencia, ubicacion, caducidad, lote, notas }
+ *  - articulos/{id}          { nombre, categoria, almacen, cantidad, minimo, unidad, proveedor, referencia, ubicacion, caducidad, lote, notas,
+ *                              consumoSemanal, porCaja }   ← previsión de pedidos
  *  - inv_movimientos/{id}    { articuloId, nombre, almacen, tipo, cantidad (con signo), stockFinal, motivo, por, en }
- *  - pedidos/{id}            { articuloId, nombre, almacen, estado, sugerido, stockAlAvisar, unidad, proveedor, referencia, nota, … }
+ *  - pedidos/{id}            { articuloId, nombre, almacen, estado, sugerido, stockAlAvisar, unidad, proveedor, referencia, nota,
+ *                              cajas?, porCaja?, origen? ('prevision'), … }
  */
 export class InventarioModel extends Model {
   constructor(db) {
@@ -89,6 +92,31 @@ export class InventarioModel extends Model {
   alertasAlmacen(id) { return this.lista(id).filter((a) => a.est.k !== 'ok' || (a.cad && a.cad.k !== 'ok')).length; }
   /** Para el contador del menú: artículos bajo mínimo o sin stock. */
   alertas() { return this.lista().filter((a) => a.est.k !== 'ok').length; }
+
+  /** Cantidad pedida y aún sin recibir (pendiente o pedido) de un artículo. */
+  enCamino(articuloId) {
+    return this.pedidos.filter((p) => p.articuloId === articuloId && ['pendiente', 'pedido'].includes(p.estado))
+      .reduce((s, p) => s + (Number(p.sugerido) || 0), 0);
+  }
+
+  /** Consumo real medio semanal (salidas de las últimas 8 semanas completas). */
+  consumoReal(articuloId) { return consumoReal(this.movimientos, articuloId); }
+
+  /**
+   * Previsión hasta la semana objetivo para los artículos del almacén.
+   * Devuelve { con: [...artículos con consumo], sin: [...artículos sin consumo definido] }.
+   */
+  previsiones(almacen, objetivo) {
+    const l = this.lista(almacen);
+    const con = l.filter((a) => Number(a.consumoSemanal) > 0)
+      .map((a) => ({ ...a, pv: prevision(a, { objetivo, enCamino: this.enCamino(a.id) }), real: this.consumoReal(a.id) }));
+    const sin = l.filter((a) => !(Number(a.consumoSemanal) > 0)).map((a) => ({ ...a, real: this.consumoReal(a.id) }));
+    return { con, sin };
+  }
+
+  ajustarPrevision(id, { consumoSemanal, porCaja }, firma) {
+    return this.db.update(`articulos/${id}`, { consumoSemanal: consumoSemanal ?? null, porCaja: porCaja ?? null, actualizadoPor: firma, actualizadoEn: this.db.now() });
+  }
 
   movimientosDe(articuloId) { return this.db.query('inv_movimientos', { where: [['articuloId', '==', articuloId]] }).then((r) => r.sort((a, b) => (b.en || 0) - (a.en || 0))); }
 
@@ -148,15 +176,29 @@ export class InventarioModel extends Model {
   }
 
   // ── Pedidos ────────────────────────────────────────────────────
-  async solicitar(id, { sugerido, nota }, firma) {
+  async solicitar(id, { sugerido, nota, cajas, porCaja, origen }, firma) {
+    await this.db.batch(this.#opsSolicitar(id, { sugerido, nota, cajas, porCaja, origen }, firma));
+  }
+
+  #opsSolicitar(id, { sugerido, nota, cajas, porCaja, origen }, firma) {
     const a = this.articulo(id);
-    await this.db.batch([
+    const extra = cajas ? { cajas, porCaja } : {};
+    const txtCajas = cajas ? ` (${cajas} cajas de ${porCaja})` : '';
+    return [
       { type: 'set', path: `pedidos/${this.db.newId('pedidos')}`, data: {
         articuloId: a.id, nombre: a.nombre, almacen: a.almacen, unidad: a.unidad || '', proveedor: a.proveedor || '', referencia: a.referencia || '',
         stockAlAvisar: a.cantidad || 0, sugerido, nota: nota || '', estado: 'pendiente', solicitadoPor: firma, solicitadoEn: this.db.now(),
+        ...extra, ...(origen ? { origen } : {}),
       } },
-      this.#mov(a, 'pedido', 0, a.cantidad, `Solicitado pedido de ${sugerido} ${a.unidad}${nota ? ' — ' + nota : ''}`, firma),
-    ]);
+      this.#mov(a, 'pedido', 0, a.cantidad, `Solicitado pedido de ${sugerido} ${a.unidad}${txtCajas}${nota ? ' — ' + nota : ''}`, firma),
+    ];
+  }
+
+  /** Varios pedidos de una vez (desde la previsión). items: [{ id, sugerido, cajas, porCaja, nota }] */
+  async solicitarVarios(items, firma) {
+    const ops = items.flatMap((x) => this.#opsSolicitar(x.id, { ...x, origen: 'prevision' }, firma));
+    for (let i = 0; i < ops.length; i += 400) await this.db.batch(ops.slice(i, i + 400));
+    return items.length;
   }
 
   marcarPedido(pid, firma) { return this.db.update(`pedidos/${pid}`, { estado: 'pedido', pedidoPor: firma, pedidoEn: this.db.now() }); }

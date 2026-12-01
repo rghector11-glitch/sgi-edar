@@ -3,9 +3,10 @@ import { icon } from '../ui/icons.js';
 import { kpi, vacio, tag } from '../ui/partials.js';
 import { escapeHtml as e, fechaCorta, fechaHora } from '../utils/format.js';
 import { TIPOS_MOV, ESTADOS_PEDIDO } from '../models/InventarioModel.js';
+import { fmtSemana, domingoTxt, semanasDelAnio } from '../models/inventario/prevision.js';
 
 export const fmtQ = (v) => (v == null || Number.isNaN(+v) ? '—' : (+v).toLocaleString('es-ES', { maximumFractionDigits: 3 }));
-const PESTANAS = [{ k: 'stock', t: 'Stock', ico: 'box' }, { k: 'pedidos', t: 'Pedidos', ico: 'truck' }, { k: 'movimientos', t: 'Movimientos', ico: 'log' }];
+const PESTANAS = [{ k: 'stock', t: 'Stock', ico: 'box' }, { k: 'prevision', t: 'Previsión', ico: 'trend' }, { k: 'pedidos', t: 'Pedidos', ico: 'truck' }, { k: 'movimientos', t: 'Movimientos', ico: 'log' }];
 
 /** Inventario de almacenes. */
 export class InventarioView extends View {
@@ -32,6 +33,11 @@ export class InventarioView extends View {
     this.on('click', '[data-ficha]', (ev, el) => { if (!ev.target.closest('button,a,input,select')) this.fire('ficha', el.dataset.ficha); });
     this.on('input', '[data-q]', (ev, el) => this.fire('filtro', 'q', el.value.trim().toLowerCase()));
     this.on('change', '[data-f]', (ev, el) => this.fire('filtro', el.dataset.f, el.value));
+    // Previsión
+    this.on('change', '[data-obj]', () => this.fire('prevObjetivo', +this.$('[data-obj="anio"]').value, +this.$('[data-obj="semana"]').value));
+    this.on('click', '[data-atajo]', (ev, b) => this.fire('prevAtajo', b.dataset.atajo));
+    this.on('change', '[data-sel]', (ev, el) => this.fire('prevSel', el.dataset.sel, el.checked));
+    this.on('change', '[data-seltodo]', (ev, el) => this.fire('prevSelTodo', el.checked));
   }
 
   body(html) { this.$('[data-body]').innerHTML = html; }
@@ -78,7 +84,7 @@ export class InventarioView extends View {
     const tarjeta = (p) => `<div class="inv-ped ${p.estado}" data-id="${e(p.id)}">
       <div class="inv-ped-m"><div><b>${e(p.nombre)}</b> ${tag(ESTADOS_PEDIDO[p.estado].texto, ESTADOS_PEDIDO[p.estado].clase, true)}</div>
         <div class="muted sm">${e(nombreAlmacen(p.almacen))} · solicitado ${fechaHora(p.solicitadoEn)} por ${e(p.solicitadoPor?.nombre || '—')}</div>
-        <div class="sm">Pedir <b>${fmtQ(p.sugerido)} ${e(p.unidad)}</b> · stock al avisar ${fmtQ(p.stockAlAvisar)}${p.proveedor ? ` · ${e(p.proveedor)}` : ''}${p.referencia ? ` · Ref. ${e(p.referencia)}` : ''}</div>
+        <div class="sm">Pedir <b>${p.cajas ? `${fmtQ(p.cajas)} cajas (${fmtQ(p.sugerido)} ${e(p.unidad)})` : `${fmtQ(p.sugerido)} ${e(p.unidad)}`}</b>${p.origen === 'prevision' ? ' · ' + tag('Previsión', 'violet', true) : ''} · stock al avisar ${fmtQ(p.stockAlAvisar)}${p.proveedor ? ` · ${e(p.proveedor)}` : ''}${p.referencia ? ` · Ref. ${e(p.referencia)}` : ''}</div>
         ${p.nota ? `<div class="inv-nota">«${e(p.nota)}»</div>` : ''}
         ${p.estado === 'pedido' ? `<div class="muted sm">Pedido el ${fechaHora(p.pedidoEn)} por ${e(p.pedidoPor?.nombre || '')}</div>` : ''}
         ${p.estado === 'recibido' ? `<div class="muted sm">Recibido ${fmtQ(p.cantidadRecibida)} ${e(p.unidad)} el ${fechaHora(p.recibidoEn)} por ${e(p.recibidoPor?.nombre || '')}</div>` : ''}
@@ -93,6 +99,79 @@ export class InventarioView extends View {
     this.body(sec('Pendientes de pedir', 'Avisos de los operarios: el supervisor los tramita con el proveedor', grupos.pendiente, 'No hay avisos pendientes.')
       + sec('Pedidos en curso', 'Pedidos realizados a la espera de recibir el material', grupos.pedido, 'No hay pedidos en curso.')
       + sec('Cerrados', 'Últimos recibidos y cancelados', grupos.cerrado, 'Aún no hay pedidos cerrados.'));
+  }
+
+  // ── Previsión ───────────────────────────────────────────────
+  renderPrevision({ objetivo, actual, semanas, con, sin, sel, filtros, categorias, verAlmacen, puedeGestionar }) {
+    const opt = (v, t, s2) => `<option value="${e(v)}" ${String(v) === String(s2) ? 'selected' : ''}>${e(t)}</option>`;
+    const anios = [actual.anio, actual.anio + 1];
+    const nSem = semanasDelAnio(objetivo.anio);
+    const semOpts = Array.from({ length: nSem }, (_, i) => i + 1)
+      .filter((w) => objetivo.anio > actual.anio || w >= actual.semana)
+      .map((w) => opt(w, `Semana ${w} · hasta ${domingoTxt({ anio: objetivo.anio, semana: w })}`, objetivo.semana)).join('');
+    const marcados = con.filter((a) => sel.has(a.id) && a.pv.falta > 0);
+    const totCajas = marcados.reduce((s2, a) => s2 + (a.pv.cajas || 0), 0);
+    const nPedir = con.filter((a) => a.pv.falta > 0).length;
+
+    const fila = (a) => {
+      const p = a.pv;
+      const llega = p.cubreSemanas === 0 ? tag('No cubre esta semana', 'bad', true)
+        : `${tag(`hasta ${fmtSemana(p.cubreHasta, actual)}`, p.cubre ? 'ok' : 'bad', true)}${!p.cubre && p.enCamino && p.cubreConLoPedido ? '<div class="muted sm">con lo pedido, sí llega</div>' : ''}`;
+      const realTxt = a.real != null && Math.abs(a.real - p.consumo) / p.consumo > 0.15
+        ? `<div class="sm c-warn" title="Media de salidas de las últimas 8 semanas">real ${fmtQ(a.real)}/sem</div>` : '';
+      return `<tr class="${p.falta > 0 ? '' : 'pv-ok'}">
+        <td>${p.falta > 0 ? `<input type="checkbox" data-sel="${e(a.id)}" ${sel.has(a.id) ? 'checked' : ''} aria-label="Incluir en el pedido">` : ''}</td>
+        <td><b>${e(a.nombre)}</b><div class="muted sm">${[verAlmacen && a.almNombre, a.proveedor, a.referencia && `Ref. ${a.referencia}`].filter(Boolean).map(e).join(' · ')}</div></td>
+        <td class="num"><span class="inv-q ${a.est.clase}">${fmtQ(p.stock)} <small>${e(a.unidad || '')}</small></span></td>
+        <td class="num"><b>${fmtQ(p.consumo)}</b>${realTxt}</td>
+        <td>${llega}</td>
+        <td class="num">${fmtQ(p.necesario)}<div class="muted sm">${p.semanas} sem × ${fmtQ(p.consumo)}</div></td>
+        <td class="num">${p.enCamino ? fmtQ(p.enCamino) : '<span class="muted">—</span>'}</td>
+        <td class="num">${p.falta > 0 ? `<b>${fmtQ(p.falta)}</b>` : '<span class="c-ok">0</span>'}</td>
+        <td class="num pv-cajas">${p.falta <= 0 ? '<span class="muted">—</span>' : p.cajas != null
+          ? `<b>${fmtQ(p.cajas)}</b> <small>cajas</small><div class="muted sm">${fmtQ(p.unidadesPedido)} ${e(a.unidad || '')} · sobran ${fmtQ(p.sobrante)}</div>`
+          : `<span class="muted sm">sin uds/caja</span>`}</td>
+        <td class="r nowrap">${puedeGestionar ? `<button class="icon-btn sm" data-act="prevAjustar" data-id="${e(a.id)}" title="Consumo semanal y unidades por caja">${icon('settings', 15)}</button>` : ''}</td>
+      </tr>`;
+    };
+
+    const tabla = con.length ? `<div class="table-wrap"><table class="t pv-t"><thead><tr>
+        <th>${nPedir ? `<input type="checkbox" data-seltodo ${marcados.length === nPedir ? 'checked' : ''} aria-label="Seleccionar todo">` : ''}</th>
+        <th>Artículo</th><th class="num">Stock</th><th class="num">Consumo/sem</th><th>El stock llega</th><th class="num">Necesitas</th><th class="num">Ya pedido</th><th class="num">A pedir</th><th class="num">Cajas</th><th></th></tr></thead>
+        <tbody>${con.map(fila).join('')}</tbody></table></div>`
+      : vacio('trend', 'Ningún artículo tiene consumo semanal', puedeGestionar ? 'Indícalo abajo, en «Artículos sin consumo semanal», o al editar el artículo.' : 'Pide a un supervisor que indique el consumo semanal de los artículos.');
+
+    const sinHtml = sin.length ? `<details class="card pv-sin"${con.length ? '' : ' open'}><summary>${icon('chevron', 15)} Artículos sin consumo semanal <span class="muted">(${sin.length})</span><span class="muted sm"> · no entran en la previsión</span></summary>
+      <div class="card-b flush"><div class="table-wrap"><table class="t"><tbody>${sin.map((a) => `<tr>
+        <td><b>${e(a.nombre)}</b><div class="muted sm">${[verAlmacen && a.almNombre, a.categoria].filter(Boolean).map(e).join(' · ')}</div></td>
+        <td class="num">${fmtQ(a.cantidad)} <small class="muted">${e(a.unidad || '')}</small></td>
+        <td class="sm">${a.real != null ? `Salidas: <b>${fmtQ(a.real)}</b>/sem de media` : '<span class="muted">Sin salidas recientes</span>'}</td>
+        <td class="r">${puedeGestionar ? `<button class="btn btn-ghost btn-sm" data-act="prevAjustar" data-id="${e(a.id)}">${icon('plus', 14)} Definir consumo</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div></details>` : '';
+
+    this.body(`<section class="card pv-obj">
+        <div class="card-h"><div><h3>Previsión de pedido</h3><p>Cuánto hace falta para cubrir el consumo semanal hasta la semana elegida · se cuenta la semana actual entera</p></div></div>
+        <div class="card-b">
+          <div class="pv-ctl">
+            <label class="field"><span>Hasta la semana</span><div class="pv-sem">
+              <select class="select" data-obj="anio" aria-label="Año">${anios.map((y) => opt(y, y, objetivo.anio)).join('')}</select>
+              <select class="select" data-obj="semana" aria-label="Semana">${semOpts}</select></div></label>
+            <div class="pv-atajos">${[['4', '+4 sem'], ['13', '+3 meses'], ['26', '+6 meses'], ['fin', 'Fin de año']].map(([k, t]) => `<button class="pr-chip" data-atajo="${k}">${t}</button>`).join('')}</div>
+            <div class="pv-res"><div><span>Semana actual</span><b>${actual.semana}</b></div><div><span>Semanas a cubrir</span><b>${semanas}</b></div><div><span>Artículos a pedir</span><b class="${nPedir ? 'c-warn' : 'c-ok'}">${nPedir}</b></div></div>
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><div><h3>Artículos con consumo semanal</h3><p>${con.length} artículos · A pedir = consumo × semanas − stock − ya pedido · las cajas se redondean hacia arriba</p></div>
+          <div class="r cal-filtros"><select class="select" data-f="cat" aria-label="Categoría">${opt('', 'Todas las categorías', filtros.cat)}${categorias.map((c) => opt(c, c, filtros.cat)).join('')}</select></div></div>
+        <div class="card-b flush">${tabla}</div>
+        ${con.length ? `<div class="pv-pie">
+          <span>${marcados.length ? `<b>${marcados.length}</b> seleccionados${totCajas ? ` · <b>${fmtQ(totCajas)}</b> cajas` : ''}` : '<span class="muted">Marca los artículos que quieras pedir</span>'}</span>
+          <span class="r"><button class="btn btn-ghost btn-sm" data-act="prevImprimir">${icon('doc', 15)} Imprimir</button>
+            <button class="btn btn-ghost btn-sm" data-act="prevExcel">${icon('download', 15)} Excel</button>
+            <button class="btn btn-primary btn-sm" data-act="prevPedir" ${marcados.length ? '' : 'disabled'}>${icon('truck', 15)} Crear ${marcados.length || ''} pedido${marcados.length === 1 ? '' : 's'}</button></span>
+        </div>` : ''}
+      </section>
+      ${sinHtml}`);
   }
 
   // ── Movimientos ─────────────────────────────────────────────
@@ -123,6 +202,7 @@ export class InventarioView extends View {
         ${kv('Mínimo de alerta', `${fmtQ(a.minimo)} ${e(a.unidad || '')}`)}${kv('Ubicación', e(a.ubicacion || '—'))}
         ${kv('Proveedor', e(a.proveedor || '—'))}${kv('Referencia', e(a.referencia || '—'))}
         ${kv('Caducidad', a.caducidad ? fechaCorta(a.caducidad) : '—')}${kv('Lote', e(a.lote || '—'))}
+        ${kv('Consumo semanal', a.consumoSemanal ? `${fmtQ(a.consumoSemanal)} ${e(a.unidad || '')}/sem` : '—')}${kv('Unidades por caja', a.porCaja ? fmtQ(a.porCaja) : '—')}
         ${a.notas ? kv('Notas', e(a.notas)) : ''}
       </dl>
       <div class="ficha-acc" style="border:0;padding:0">

@@ -3,8 +3,10 @@ import { InventarioView, fmtQ } from '../views/InventarioView.js';
 import { InventarioModel, UNIDADES, CATEGORIAS, TIPOS_MOV, ESTADOS_PEDIDO } from '../models/InventarioModel.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml as e, isoDate, fechaHora } from '../utils/format.js';
+import { semanaISO, sumarSemanas, semanasDelAnio, semanasHasta, fmtSemana, domingoTxt } from '../models/inventario/prevision.js';
+import { imprimirHtml } from '../ui/informeReactor.js';
 
-const LS = 'sgi-inv-almacen', LS_TAB = 'sgi-inv-tab';
+const LS = 'sgi-inv-almacen', LS_TAB = 'sgi-inv-tab', LS_OBJ = 'sgi-inv-objetivo';
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* privado */ } return null; };
 const leerN = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' || Number.isNaN(+s) ? null : +s; };
 
@@ -32,7 +34,18 @@ export class InventarioController extends Controller {
       almacenes: () => this.gestionarAlmacenes(),
       excel: () => this.excel(),
       importar: () => this.importar(),
+      // Previsión
+      prevObjetivo: (anio, semana) => this.fijarObjetivo({ anio, semana: Math.min(semana, semanasDelAnio(anio)) }),
+      prevAtajo: (k) => this.fijarObjetivo(k === 'fin' ? { anio: this.semanaActual.anio, semana: semanasDelAnio(this.semanaActual.anio) } : sumarSemanas(this.semanaActual, +k - 1)),
+      prevSel: (id, on) => { on ? this.desmarcados.delete(id) : this.desmarcados.add(id); this.pintar(); },
+      prevSelTodo: (on) => { this.desmarcados = on ? new Set() : new Set(this.ultimaPrev?.con.map((a) => a.id) || []); this.pintar(); },
+      prevAjustar: (id) => this.ajustarPrevision(id),
+      prevPedir: () => this.pedirPrevision(),
+      prevExcel: () => this.excelPrevision(),
+      prevImprimir: () => this.imprimirPrevision(),
     });
+    this.desmarcados = new Set();
+    this.objetivo = this.leerObjetivo();
     this.view.render({ tab: this.tab, puedeAlta: this.can('inventario.alta'), puedeGestionar: this.can('inventario.gestionar') });
     this.model.on('change', () => { this.pintar(); this.refrescarFicha?.(); });
     this.model.on('error', (err) => this.ctx.toast.error('No se pudo cargar el inventario: ' + (err?.message || err)));
@@ -61,6 +74,19 @@ export class InventarioController extends Controller {
       const input = soloTabla ? this.view.$('[data-q]') : null, pos = input?.selectionStart;
       this.view.renderStock({ items, filtros: f, categorias, verAlmacen: !this.almacen, puedeGestionar: this.ges });
       if (soloTabla) { const n = this.view.$('[data-q]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+    } else if (this.tab === 'prevision') {
+      const f = this.filtros;
+      const r = m.previsiones(this.almacen, this.objetivo);
+      const filtra = (l) => l.filter((a) => !f.cat || a.categoria === f.cat).map((a) => ({ ...a, almNombre: nombreAlmacen(a.almacen) }));
+      const con = filtra(r.con).sort((x, y) => (y.pv.falta > 0) - (x.pv.falta > 0) || x.pv.cubreSemanas - y.pv.cubreSemanas);
+      const sin = filtra(r.sin);
+      this.ultimaPrev = { con, sin };
+      const sel = new Set(con.filter((a) => a.pv.falta > 0 && !this.desmarcados.has(a.id)).map((a) => a.id));
+      const categorias = [...new Set(m.lista(this.almacen).map((a) => a.categoria).filter(Boolean))].sort();
+      this.view.renderPrevision({
+        objetivo: this.objetivo, actual: this.semanaActual, semanas: semanasHasta(this.objetivo),
+        con, sin, sel, filtros: f, categorias, verAlmacen: !this.almacen, puedeGestionar: this.ges,
+      });
     } else if (this.tab === 'pedidos') {
       const l = m.pedidos.filter((p) => !this.almacen || p.almacen === this.almacen);
       this.view.renderPedidos({
@@ -71,6 +97,113 @@ export class InventarioController extends Controller {
       const items = m.movimientos.filter((x) => (!this.almacen || x.almacen === this.almacen) && (!this.filtros.tipo || x.tipo === this.filtros.tipo));
       this.view.renderMovimientos({ items, filtros: this.filtros, verAlmacen: !this.almacen, nombreAlmacen });
     }
+  }
+
+  // ── Previsión ──────────────────────────────────────────────────
+  get semanaActual() { return semanaISO(new Date()); }
+
+  leerObjetivo() {
+    const act = this.semanaActual;
+    try {
+      const o = JSON.parse(ls(LS_OBJ) || 'null');
+      if (o && (o.anio > act.anio || (o.anio === act.anio && o.semana >= act.semana))) return o;
+    } catch { /* valor corrupto */ }
+    return sumarSemanas(act, 12); // por defecto: unos 3 meses
+  }
+
+  fijarObjetivo(o) {
+    const act = this.semanaActual;
+    if (o.anio < act.anio || (o.anio === act.anio && o.semana < act.semana)) o = act;
+    this.objetivo = o;
+    ls(LS_OBJ, JSON.stringify(o));
+    this.pintar();
+  }
+
+  async ajustarPrevision(id) {
+    if (!this.ges) return;
+    const a = this.model.articulo(id);
+    if (!a) return;
+    const real = this.model.consumoReal(id);
+    const d = await this.ctx.modal.form({
+      titulo: 'Consumo y cajas', subtitulo: a.nombre, ancho: 480, textoEnviar: 'Guardar',
+      valores: { consumoSemanal: a.consumoSemanal ?? (real || null), porCaja: a.porCaja ?? null },
+      campos: [
+        { name: 'consumoSemanal', label: 'Consumo semanal', type: 'number', min: 0, step: 'any', unit: `${a.unidad || 'ud'}/sem`,
+          help: real != null ? `Media real de salidas (últimas 8 semanas): ${fmtQ(real)} ${a.unidad || ''}/sem` : 'Lo que se gasta cada semana. Déjalo vacío para quitarlo de la previsión.' },
+        { name: 'porCaja', label: 'Unidades por caja', type: 'number', min: 0, step: 'any', unit: a.unidad || 'ud', help: 'Para calcular cuántas cajas pedir. Vacío si se pide por unidades.' },
+      ],
+      validar: (x) => (x.consumoSemanal != null && x.consumoSemanal < 0 ? 'El consumo no puede ser negativo.' : x.porCaja != null && x.porCaja <= 0 ? 'Las unidades por caja deben ser mayores que 0.' : null),
+    });
+    if (d) await this.run(() => this.model.ajustarPrevision(id, { consumoSemanal: d.consumoSemanal || null, porCaja: d.porCaja || null }, this.session.firma()), 'Previsión actualizada.');
+  }
+
+  seleccionPrevision() { return (this.ultimaPrev?.con || []).filter((a) => a.pv.falta > 0 && !this.desmarcados.has(a.id)); }
+
+  async pedirPrevision() {
+    const l = this.seleccionPrevision();
+    if (!l.length) return;
+    const hasta = `${fmtSemana(this.objetivo, this.semanaActual)} (${domingoTxt(this.objetivo)})`;
+    const lista = l.map((a) => `• ${a.nombre}: ${a.pv.cajas != null ? `${a.pv.cajas} cajas (${fmtQ(a.pv.unidadesPedido)} ${a.unidad})` : `${fmtQ(a.pv.unidadesPedido)} ${a.unidad}`}`).join('\n');
+    if (!await this.ctx.modal.confirm(`Se crearán ${l.length} pedido(s) pendientes para cubrir hasta la ${hasta}:\n\n${lista}`, { titulo: 'Crear pedidos', ok: `Crear ${l.length}` })) return;
+    const items = l.map((a) => ({ id: a.id, sugerido: a.pv.unidadesPedido, cajas: a.pv.cajas || null, porCaja: a.pv.cajas ? a.pv.porCaja : null, nota: `Previsión hasta la ${hasta}` }));
+    const ok = await this.run(() => this.model.solicitarVarios(items, this.session.firma()), `${l.length} pedido(s) creados. Los tienes en la pestaña Pedidos.`);
+    if (ok !== undefined) this.desmarcados = new Set();
+  }
+
+  filasPrevision() {
+    return (this.ultimaPrev?.con || []).map((a) => ({
+      a, p: a.pv,
+      llega: a.pv.cubreSemanas === 0 ? 'No cubre esta semana' : `Hasta ${fmtSemana(a.pv.cubreHasta, this.semanaActual)} (${domingoTxt(a.pv.cubreHasta)})`,
+    }));
+  }
+
+  async excelPrevision() {
+    const filas = this.filasPrevision();
+    await this.run(async () => {
+      const mod = await import('exceljs');
+      const ExcelJS = mod.default || mod;
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Previsión', { views: [{ state: 'frozen', ySplit: 3 }] });
+      ws.addRow([`Previsión de pedido hasta la semana ${this.objetivo.semana}/${this.objetivo.anio} (${domingoTxt(this.objetivo)}) · ${semanasHasta(this.objetivo)} semanas desde la semana ${this.semanaActual.semana}`]).font = { bold: true, size: 12 };
+      ws.addRow([]);
+      const cols = [['Artículo', 34], ['Almacén', 16], ['Proveedor', 18], ['Referencia', 14], ['Unidad', 8], ['Stock', 9], ['Consumo/sem', 12], ['El stock llega', 22], ['Necesario', 11], ['Ya pedido', 10], ['A pedir', 10], ['Uds/caja', 9], ['Cajas', 8], ['Uds en cajas', 12]];
+      ws.columns = cols.map(([, w]) => ({ width: w }));
+      const cab = ws.addRow(cols.map(([t]) => t));
+      cab.eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0E9F8E' } }; });
+      filas.forEach(({ a, p, llega }) => {
+        const r = ws.addRow([a.nombre, this.model.nombreAlmacen(a.almacen), a.proveedor || '', a.referencia || '', a.unidad || '', p.stock, p.consumo, llega, p.necesario, p.enCamino, p.falta, p.porCaja || '', p.falta > 0 ? (p.cajas ?? '') : '', p.falta > 0 ? p.unidadesPedido : 0]);
+        if (!p.cubre) r.getCell(8).font = { bold: true, color: { argb: 'FFB3261E' } };
+        if (p.falta > 0) { r.getCell(11).font = { bold: true }; r.getCell(13).font = { bold: true }; }
+      });
+      ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: cols.length } };
+      const buf = await wb.xlsx.writeBuffer();
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: `prevision-inventario-sem${this.objetivo.semana}-${this.objetivo.anio}.xlsx` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    });
+  }
+
+  imprimirPrevision() {
+    const filas = this.filasPrevision();
+    const sel = new Set(this.seleccionPrevision().map((a) => a.id));
+    const ahora = new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+    const tr = ({ a, p, llega }) => `<tr${sel.has(a.id) ? ' class="sel"' : ''}><td><b>${e(a.nombre)}</b><br><small>${e([this.model.nombreAlmacen(a.almacen), a.proveedor, a.referencia].filter(Boolean).join(' · '))}</small></td>
+      <td>${fmtQ(p.stock)} ${e(a.unidad || '')}</td><td>${fmtQ(p.consumo)}</td><td class="${p.cubre ? '' : 'bad'}">${e(llega)}</td><td>${fmtQ(p.necesario)}</td><td>${p.enCamino ? fmtQ(p.enCamino) : '—'}</td>
+      <td><b>${fmtQ(p.falta)}</b></td><td><b>${p.falta > 0 && p.cajas != null ? `${fmtQ(p.cajas)} cajas` : p.falta > 0 ? `${fmtQ(p.unidadesPedido)} ${e(a.unidad || '')}` : '—'}</b>${p.falta > 0 && p.cajas != null ? `<br><small>de ${fmtQ(p.porCaja)} · ${fmtQ(p.unidadesPedido)} ${e(a.unidad || '')}</small>` : ''}</td></tr>`;
+    imprimirHtml(`<style>
+      #print-area{font:9.5pt/1.4 'Plus Jakarta Sans',Arial,sans-serif;color:#152132}@page{size:A4 landscape;margin:12mm}
+      #print-area *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      #print-area header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #0e9f8e;padding-bottom:8px;margin-bottom:10px}
+      #print-area h1{font-size:16pt;margin:0}#print-area .sub{color:#46566b;font-size:9pt}
+      #print-area table{width:100%;border-collapse:collapse}#print-area th,#print-area td{border:1px solid #d4dce6;padding:4px 6px;text-align:right;vertical-align:top}
+      #print-area th{background:#f4f6f9}#print-area td:first-child,#print-area th:first-child{text-align:left}#print-area small{color:#7b889a}
+      #print-area td.bad{color:#d6363d;font-weight:700}#print-area tr.sel td{background:#ecfaf7}
+      #print-area footer{margin-top:14px;display:flex;justify-content:space-between;font-size:8pt;color:#7b889a}
+    </style>
+    <header><div><h1>Previsión de pedido</h1><div class="sub">Hasta la semana ${this.objetivo.semana}/${this.objetivo.anio} (${domingoTxt(this.objetivo)}) · ${semanasHasta(this.objetivo)} semanas contando la semana ${this.semanaActual.semana} entera${this.almacen ? ' · ' + e(this.model.nombreAlmacen(this.almacen)) : ''}</div></div>
+      <div class="sub" style="text-align:right">${e(this.session.config?.nombre || '')}<br>${ahora}</div></header>
+    <table><thead><tr><th>Artículo</th><th>Stock</th><th>Consumo/sem</th><th>El stock llega</th><th>Necesario</th><th>Ya pedido</th><th>A pedir</th><th>Pedido</th></tr></thead><tbody>${filas.map(tr).join('')}</tbody></table>
+    <footer><span>A pedir = consumo semanal × semanas − stock − ya pedido. Cajas redondeadas hacia arriba. Resaltados: seleccionados para pedir.</span><span>${e(this.session.nombre || '')}</span></footer>`, 'Previsión de pedido');
   }
 
   // ── Alta / edición ─────────────────────────────────────────────
@@ -101,6 +234,9 @@ export class InventarioController extends Controller {
         { name: 'referencia', label: 'Referencia / código', placeholder: 'REF-00123' },
         { name: 'caducidad', label: 'Caducidad', type: 'date', help: 'Opcional (reactivos)' },
         { name: 'lote', label: 'Lote', placeholder: 'Opcional' },
+        { type: 'section', label: 'Previsión de pedidos (opcional)' },
+        { name: 'consumoSemanal', label: 'Consumo semanal', type: 'number', min: 0, step: 'any', help: 'Unidades que se gastan cada semana' },
+        { name: 'porCaja', label: 'Unidades por caja', type: 'number', min: 0, step: 'any', help: 'Para calcular cuántas cajas pedir' },
         { name: 'notas', label: 'Notas', type: 'textarea', full: true, rows: 2 },
       ],
       validar: (x) => {
@@ -110,7 +246,7 @@ export class InventarioController extends Controller {
       },
     });
     if (!d) return;
-    const datos = { ...d, cantidad: d.cantidad ?? 0, minimo: d.minimo ?? 0, caducidad: d.caducidad || null };
+    const datos = { ...d, cantidad: d.cantidad ?? 0, minimo: d.minimo ?? 0, caducidad: d.caducidad || null, consumoSemanal: d.consumoSemanal || null, porCaja: d.porCaja || null };
     if (a) await this.run(() => m.editarArticulo(id, datos, this.session.firma()), 'Artículo actualizado.');
     else await this.run(() => m.crearArticulo(datos, this.session.firma()), 'Artículo dado de alta.');
   }

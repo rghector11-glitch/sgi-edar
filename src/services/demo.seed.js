@@ -126,11 +126,20 @@ export async function sembrarDemo(db, auth) {
     ['a6', 'Polielectrolito catiónico', 'Productos químicos', 'quim', 14, 6, 'sacos', 'SNF', 'FO4490', 'Nave deshidratación', null],
     ['a7', 'Guantes nitrilo talla L', 'EPI', 'taller', 6, 10, 'cajas', 'Würth', '0899-470', 'Estantería 1', null],
     ['a8', 'Rodamiento 6205-2RS', 'Repuestos', 'taller', 4, 2, 'ud', 'SKF', '6205-2RSH', 'Estantería 4', null],
+    ['a9', 'Viales DQO 15–150 mg/L (LCK 314)', 'Reactivos', 'lab', 120, 50, 'ud', 'Hach', 'LCK314', 'Nevera', 120],
+    ['a10', 'Viales nitrógeno total (LCK 338)', 'Reactivos', 'lab', 60, 25, 'ud', 'Hach', 'LCK338', 'Nevera', 150],
   ];
+  // Previsión: consumo semanal y unidades por caja
+  const PREV = { a1: [2, null], a2: [1, null], a4: [20, 100], a9: [40, 25], a10: [15, 25] };
   for (const [id, nom, cat, alm, q, mn, u, prov, ref, ubic, cad] of ART) {
     await db.set(`articulos/${id}`, { nombre: nom, categoria: cat, almacen: alm, cantidad: q, minimo: mn, unidad: u, proveedor: prov, referencia: ref, ubicacion: ubic,
-      caducidad: cad == null ? null : iso(cad), lote: cad == null ? '' : 'L' + (2300 + q), notas: '', activo: true, creadoPor: supF, creadoEn: ahora - 60 * dia, actualizadoPor: opF, actualizadoEn: ahora - dia });
+      caducidad: cad == null ? null : iso(cad), lote: cad == null ? '' : 'L' + (2300 + q), notas: '', activo: true,
+      ...(PREV[id] ? { consumoSemanal: PREV[id][0], porCaja: PREV[id][1] } : {}), creadoPor: supF, creadoEn: ahora - 60 * dia, actualizadoPor: opF, actualizadoEn: ahora - dia });
     await db.set(`inv_movimientos/${id}_alta`, { articuloId: id, nombre: nom, almacen: alm, unidad: u, tipo: 'alta', cantidad: q + 4, stockFinal: q + 4, motivo: 'Alta del artículo', por: supF, en: ahora - 60 * dia });
+    if (id === 'a9') { // historial de salidas semanales (≈ 38–42 viales/semana)
+      for (let w = 1; w <= 8; w++) await db.set(`inv_movimientos/${id}_s${w}`, { articuloId: id, nombre: nom, almacen: alm, unidad: u, tipo: 'salida', cantidad: -(38 + (w % 3) * 2), stockFinal: q, motivo: 'Analíticas DQO', por: opF, en: ahora - (w * 7 - 1) * dia });
+      continue;
+    }
     await db.set(`inv_movimientos/${id}_sal`, { articuloId: id, nombre: nom, almacen: alm, unidad: u, tipo: 'salida', cantidad: -4, stockFinal: q, motivo: 'Uso en planta', por: opF, en: ahora - (2 + q % 5) * dia });
   }
   await db.set('pedidos/p1', { articuloId: 'a5', nombre: 'Hipoclorito sódico 15 %', almacen: 'quim', unidad: 'garrafas', proveedor: 'Brenntag', referencia: 'HIPO-15', stockAlAvisar: 0, sugerido: 6, nota: 'Urgente: sin hipoclorito para la desinfección', estado: 'pendiente', solicitadoPor: opF, solicitadoEn: ahora - 3600e3 * 5 });

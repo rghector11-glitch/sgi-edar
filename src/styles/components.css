@@ -593,3 +593,28 @@ details.formulas[open] > summary { border-bottom: 1px solid var(--line); }
 .an-leyenda i.d { border-top-style: dashed; opacity: .6; }
 .an-leyenda i.lim { border-top: 2px dashed var(--bad); }
 @media (max-width: 900px) { .an-charts { grid-template-columns: 1fr; } }
+
+/* ── Inventario: previsión de pedido ───────────────────────── */
+.pv-ctl { display: flex; gap: 16px 22px; align-items: flex-end; flex-wrap: wrap; }
+.pv-sem { display: flex; gap: 8px; }
+.pv-sem .select:last-child { min-width: 250px; }
+.pv-atajos { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 2px; }
+.pv-atajos .pr-chip { height: 32px; font-size: 12.5px; }
+.pv-res { margin-left: auto; display: flex; gap: 22px; }
+.pv-res div { text-align: right; }
+.pv-res span { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); }
+.pv-res b { font-size: 24px; font-weight: 800; }
+.pv-t td { vertical-align: top; }
+.pv-t tr.pv-ok td { opacity: .72; }
+.pv-t input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--brand-600); margin-top: 3px; }
+.pv-cajas b { font-size: 16px; }
+.pv-cajas small { color: var(--mute); }
+.pv-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--soft); border-radius: 0 0 var(--r-lg) var(--r-lg); font-size: 13px; }
+.pv-pie .r { display: flex; gap: 8px; flex-wrap: wrap; }
+.pv-sin > summary { cursor: pointer; list-style: none; padding: 14px 18px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.pv-sin > summary::-webkit-details-marker { display: none; }
+.pv-sin > summary .ic { transition: transform .15s; }
+.pv-sin[open] > summary .ic { transform: rotate(90deg); }
+.pv-sin[open] > summary { border-bottom: 1px solid var(--line); }
+@media (max-width: 760px) { .pv-res { margin-left: 0; } .pv-sem { flex-wrap: wrap; } .pv-sem .select:last-child { min-width: 0; flex: 1; } }
+.pv-t td .sm { white-space: nowrap; }

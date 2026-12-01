@@ -17,6 +17,11 @@ no conformidades (ISO 9001/14001 · 10.2), registro de accesos y módulos técni
   alta de pozos pinchando en el mapa, importación KML y de fotos por carpetas, Excel e informe.
 - **Inventario**: almacenes, stock con mínimos y caducidades, entradas/salidas/recuentos, avisos de pedido al
   supervisor y recepción, historial por artículo, Excel e importación del programa anterior.
+  **Previsión**: con el consumo semanal y las unidades por caja de cada artículo calcula cuánto pedir hasta
+  una semana del año (cuenta la semana actual entera, descuenta lo ya pedido) y crea los pedidos en cajas.
+- **Procedimientos de laboratorio**: DBO₅, sólidos (SS/SD/SSV), V30, turbidez, cloro libre, sequedad y
+  microbiología en un solo módulo, con pasos marcables, calculadoras e impresión en A4. El contenido está en
+  `src/models/procedimientos/datos.js` (añadir uno = añadir un objeto).
 - **Reactor biológico**: edad del fango, F/M, carga volúmica, TRH, recirculación, IVF, purga necesaria,
   cargas del decantador, simulador «¿qué pasa si…?», tendencias e informe imprimible.
 - **Modo demostración**: sin `.env` funciona con datos de ejemplo en el navegador.
