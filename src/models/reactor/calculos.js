@@ -87,8 +87,104 @@ export function calcular(d, inst) {
     qRecTeorica, ivf,
     rendDbo: rend(d.dboIn, d.dboEf), rendDqo: rend(d.dqoIn, d.dqoEf), rendNt: rend(d.ntIn, d.ntEf), rendPt: rend(d.ptIn, d.ptEf),
     chs, css, trhDec, lecho, margen,
-    od: n(d.od), temp: n(d.temp), mlss: X,
+    od: n(d.od), temp: n(d.temp), mlss: X, q: Q, v30: n(d.v30),
+    edadDia: edad,
   };
+}
+
+export const DIAS_MEDIA_EDAD = 7;
+
+/**
+ * Edad del fango con la media de los sólidos que salen en los últimos 7 días.
+ * La purga suele ser intermitente: un día sin purgar daría una edad «instantánea»
+ * de cientos de días. Con la media móvil el valor es estable y comparable.
+ * Modifica `res` (lista de resultados en orden cronológico) y la devuelve.
+ */
+export function aplicarMediaEdad(res, dias = DIAS_MEDIA_EDAD) {
+  res.forEach((r, i) => {
+    const ventana = res.slice(Math.max(0, i - dias + 1), i + 1).map((x) => x.salidas).filter((v) => v != null && v > 0);
+    const media = ventana.length ? ventana.reduce((a, b) => a + b, 0) / ventana.length : null;
+    r.salidasMedia = media;
+    r.diasMedia = ventana.length;
+    r.edad = r.M != null && media ? r.M / media : r.edadDia;
+  });
+  return res;
+}
+
+/**
+ * Explicación de un indicador con los números del día, y avisos de datos sospechosos.
+ * @returns {{ titulo, formula, pasos: [string], avisos: [string] }}
+ */
+export function desglose(k, r) {
+  const { Q, V, X, Xr, Xe, Qw, Qe, Qr, dbo } = r.entradas;
+  const f = (v, dec = 0) => (v == null ? '—' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: dec, minimumFractionDigits: 0 }));
+  const avisos = [];
+  // Comprobaciones generales de los datos de entrada
+  if (V == null) avisos.push('Falta el volumen del reactor: indícalo en «Instalación».');
+  if (Q != null && V != null) {
+    const h = (V / Q) * 24;
+    if (h < 2) avisos.push(`Con Q = ${f(Q)} m³/d y V = ${f(V)} m³ el reactor se vaciaría en ${f(h, 1)} h. ¿El caudal está en m³/d (no en m³/h) y el volumen es el del reactor biológico?`);
+    if (h > 240) avisos.push(`Con Q = ${f(Q)} m³/d y V = ${f(V)} m³ el agua estaría ${f(h / 24, 1)} días en el reactor. ¿El caudal está en m³/d (no en m³/h × 24 dos veces) o el volumen tiene un cero de más?`);
+  }
+  if (X != null && X < 500) avisos.push(`SS reactor = ${f(X)} mg/L es muy bajo para fangos activos (habitual 2.000–5.000).`);
+  if (X != null && Xr != null && Xr <= X) avisos.push(`SS recirculación (${f(Xr)}) no es mayor que SS reactor (${f(X)}): revisa los dos valores.`);
+  if (dbo != null && dbo > 2000) avisos.push(`DBO₅ de entrada = ${f(dbo)} mg/L es muy alta para agua residual urbana.`);
+
+  const D = {
+    edad: {
+      titulo: 'Edad del fango',
+      formula: 'Edad = masa en el reactor ÷ sólidos que salen al día (media de 7 días)',
+      pasos: [
+        `Masa = SS reactor × V = ${f(X)} mg/L × ${f(V)} m³ ÷ 1000 = ${f(r.M)} kg`,
+        `Sólidos purgados = Q purga × SS recirculación = ${f(Qw)} m³/d × ${f(Xr)} mg/L ÷ 1000 = ${f(r.salPurga)} kg/d`,
+        `Sólidos con el efluente = Q salida × SS efluente = ${f(Qe)} m³/d × ${f(Xe, 1)} mg/L ÷ 1000 = ${f(r.salEfl, 1)} kg/d`,
+        `Sólidos que salen hoy = ${f(r.salidas)} kg/d · media de ${r.diasMedia || 0} día(s) = ${f(r.salidasMedia)} kg/d`,
+        `Edad = ${f(r.M)} ÷ ${f(r.salidasMedia)} = ${f(r.edad, 1)} d   (solo con el día de hoy: ${f(r.edadDia, 1)} d)`,
+      ],
+    },
+    fm: {
+      titulo: 'Carga másica F/M',
+      formula: 'F/M = kg de DBO₅ que entran al día ÷ kg de fango en el reactor',
+      pasos: [
+        `Carga DBO₅ = Q × DBO₅ entrada = ${f(Q)} m³/d × ${f(dbo)} mg/L ÷ 1000 = ${f(r.cargaDbo)} kg/d`,
+        `Masa = SS reactor × V = ${f(X)} × ${f(V)} ÷ 1000 = ${f(r.M)} kg`,
+        `F/M = ${f(r.cargaDbo)} ÷ ${f(r.M)} = ${f(r.fm, 3)} kgDBO₅/kgSS·d`,
+      ],
+    },
+    cv: {
+      titulo: 'Carga volúmica',
+      formula: 'Cv = kg de DBO₅ que entran al día ÷ volumen del reactor',
+      pasos: [
+        `Carga DBO₅ = ${f(Q)} m³/d × ${f(dbo)} mg/L ÷ 1000 = ${f(r.cargaDbo)} kg/d`,
+        `Cv = ${f(r.cargaDbo)} ÷ ${f(V)} m³ = ${f(r.cv, 2)} kgDBO₅/m³·d`,
+      ],
+    },
+    trh: {
+      titulo: 'Tiempo de retención hidráulico',
+      formula: 'TRH = volumen ÷ caudal × 24',
+      pasos: [`TRH = ${f(V)} m³ ÷ ${f(Q)} m³/d × 24 = ${f(r.trh, 1)} h`],
+    },
+    ir: {
+      titulo: 'Recirculación',
+      formula: 'IR = Q recirculación ÷ Q entrada × 100',
+      pasos: [`IR = ${f(Qr)} ÷ ${f(Q)} × 100 = ${f(r.ir)} %`],
+    },
+    ivf: {
+      titulo: 'Índice volumétrico del fango (IVF)',
+      formula: 'IVF = V30 × 1000 ÷ SS reactor',
+      pasos: [`IVF = ${f(r.v30)} mL/L × 1000 ÷ ${f(X)} mg/L = ${f(r.ivf)} mL/g`],
+    },
+    mlss: { titulo: 'SS reactor', formula: 'Dato del Excel diario (si viene en g/L se pasa a mg/L)', pasos: [`SS reactor = ${f(X)} mg/L`] },
+    od: { titulo: 'Oxígeno disuelto', formula: 'Dato del Excel diario', pasos: [`OD = ${f(r.od, 1)} mg/L`] },
+    q: { titulo: 'Caudal de entrada al biológico', formula: 'Dato del Excel diario («Q entrada biológico», o si falta «Q entrada»)', pasos: [`Q = ${f(Q)} m³/d`] },
+  };
+  const x = D[k];
+  if (!x) return null;
+  // Avisos específicos
+  if (k === 'edad' && r.salidas === 0) avisos.push('Hoy no salen sólidos (purga 0 y sin SS de efluente): por eso se usa la media de 7 días.');
+  if (k === 'edad' && Xr == null) avisos.push('Falta SS recirculación: sin él no se pueden calcular los sólidos purgados.');
+  if ((k === 'fm' || k === 'cv') && dbo == null) avisos.push('No hay DBO₅ de entrada en los últimos 7 días.');
+  return { ...x, avisos };
 }
 
 /** Rango de la edad del fango centrado en el objetivo (±20 %). */

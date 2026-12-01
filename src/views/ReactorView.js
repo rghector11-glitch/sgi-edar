@@ -3,18 +3,20 @@ import { icon } from '../ui/icons.js';
 import { escapeHtml as e, num, fechaCorta, fechaLarga } from '../utils/format.js';
 import { RANGOS, estadoRango, rangoEdad } from '../models/reactor/calculos.js';
 import { Chart } from '../ui/charts.js';
+import { rellenarHuecos } from '../utils/series.js';
 import { vacio } from '../ui/partials.js';
 
 /** Indicadores que se muestran en tarjetas, gráficas y tabla. */
 export const METRICAS = [
-  { k: 'edad', t: 'Edad del fango', u: 'd', dec: 1, ico: 'clock' },
-  { k: 'fm', t: 'Carga másica F/M', u: 'kgDBO₅/kgSS·d', dec: 3, ico: 'gauge' },
-  { k: 'cv', t: 'Carga volúmica', u: 'kgDBO₅/m³·d', dec: 2, ico: 'box' },
-  { k: 'trh', t: 'Tiempo de retención', u: 'h', dec: 1, ico: 'clock' },
-  { k: 'ir', t: 'Recirculación', u: '% de Q', dec: 0, ico: 'route' },
-  { k: 'ivf', t: 'IVF', u: 'mL/g', dec: 0, ico: 'flask' },
-  { k: 'mlss', t: 'SS reactor', u: 'mg/L', dec: 0, ico: 'drop' },
-  { k: 'od', t: 'Oxígeno disuelto', u: 'mg/L', dec: 1, ico: 'wave' },
+  { k: 'edad', c: 'Edad', t: 'Edad del fango', u: 'd', dec: 1, ico: 'clock' },
+  { k: 'fm', c: 'F/M', t: 'Carga másica F/M', u: 'kgDBO₅/kgSS·d', dec: 3, ico: 'gauge' },
+  { k: 'cv', c: 'Cv', t: 'Carga volúmica', u: 'kgDBO₅/m³·d', dec: 2, ico: 'box' },
+  { k: 'trh', c: 'TRH', t: 'Tiempo de retención', u: 'h', dec: 1, ico: 'clock' },
+  { k: 'ir', c: 'Recirc.', t: 'Recirculación', u: '% de Q', dec: 0, ico: 'route' },
+  { k: 'ivf', c: 'IVF', t: 'IVF', u: 'mL/g', dec: 0, ico: 'flask' },
+  { k: 'mlss', c: 'MLSS', t: 'SS reactor', u: 'mg/L', dec: 0, ico: 'drop' },
+  { k: 'od', c: 'OD', t: 'Oxígeno disuelto', u: 'mg/L', dec: 1, ico: 'wave' },
+  { k: 'q', c: 'Caudal', t: 'Caudal de entrada', u: 'm³/d', dec: 0, ico: 'drop' },
 ];
 
 const SIM = [
@@ -49,6 +51,7 @@ export class ReactorView extends View {
     this.on('click', '[data-act]', (ev, b) => this.fire(b.dataset.act, b.dataset.v));
     this.on('change', '[data-dia]', (ev, s) => this.fire('dia', s.value));
     this.on('input', '[data-sim]', (ev, el) => this.fire('sim', el.dataset.sim, el.value, el.type));
+    this.on('click', '[data-desglose]', (ev, b) => this.fire('desglose', b.dataset.desglose));
     this.on('click', '[data-met]', (ev, b) => { this.$$('[data-met]').forEach((x) => x.classList.toggle('on', x === b)); this.fire('metrica', b.dataset.met); });
   }
 
@@ -80,7 +83,7 @@ export class ReactorView extends View {
         <div class="card-b"><div class="sim-wrap"><div class="sim-in" data-sim-in></div><div data-sim-out></div></div></div>
       </section>
       <section class="card">
-        <div class="card-h"><div><h3>Tendencias</h3><p>Valores calculados cada día · banda = rango de referencia</p></div><div class="r"><div class="seg" data-mets>${METRICAS.filter((m) => m.k !== 'od').map((m, i) => `<button data-met="${m.k}" class="${i === 0 ? 'on' : ''}">${m.t.replace('Carga másica ', '').replace('Tiempo de retención', 'TRH')}</button>`).join('')}</div></div></div>
+        <div class="card-h"><div><h3>Tendencias</h3><p>Valores calculados cada día · banda = rango de referencia · línea discontinua = día sin dato (aproximado)</p></div><div class="r"><div class="seg" data-mets>${METRICAS.filter((m) => m.k !== 'od').map((m, i) => `<button data-met="${m.k}" class="${i === 0 ? 'on' : ''}">${m.c}</button>`).join('')}</div></div></div>
         <div class="card-b"><div class="chart-box"><canvas data-chart></canvas></div></div>
       </section>
       <section class="card">
@@ -97,8 +100,9 @@ export class ReactorView extends View {
       const v = r[m.k];
       const rg = rango(m.k, inst.edadObjetivo);
       const est = estadoRango(v, rg);
-      return `<div class="card kpi"><div class="top"><div class="ico ${est === 'bad' ? 'bad' : est === 'warn' ? 'warn' : ''}">${icon(m.ico, 18)}</div><div class="lbl">${m.t}</div></div>
-        <div class="val">${v == null ? '—' : num(v, m.dec)}<small>${v == null ? '' : m.u}</small></div><div class="sub">${tagEstado(est)} ${rg ? rg.txt : ''}</div></div>`;
+      const extra = m.k === 'edad' && r.edadDia != null && Math.abs(r.edadDia - r.edad) > 0.5 ? `<br><span class="muted">solo hoy: ${num(r.edadDia, 1)} d</span>` : '';
+      return `<button class="card kpi rx-kpi" data-desglose="${m.k}" title="Ver cómo se calcula"><div class="top"><div class="ico ${est === 'bad' ? 'bad' : est === 'warn' ? 'warn' : ''}">${icon(m.ico, 18)}</div><div class="lbl">${m.t}</div><span class="rx-q">?</span></div>
+        <div class="val">${v == null ? '—' : num(v, m.dec)}<small>${v == null ? '' : m.u}</small></div><div class="sub">${tagEstado(est)} ${rg ? rg.txt : ''}${m.k === 'edad' ? ' · media 7 d' : ''}${extra}</div></button>`;
     }).join('');
   }
 
@@ -146,7 +150,7 @@ export class ReactorView extends View {
   }
 
   renderSimResultado(real, sim, consejo) {
-    const filas = [['Edad del fango', 'edad', 'd', 1], ['F/M', 'fm', 'kg/kg·d', 3], ['Carga volúmica', 'cv', 'kg/m³·d', 2], ['TRH', 'trh', 'h', 1], ['Recirculación', 'ir', '%', 0], ['Purga necesaria', 'qPurgaNec', 'm³/d', 0], ['Carga de sólidos decantador', 'css', 'kg/m²·h', 2]];
+    const filas = [['Edad del fango (solo el día)', 'edadDia', 'd', 1], ['F/M', 'fm', 'kg/kg·d', 3], ['Carga volúmica', 'cv', 'kg/m³·d', 2], ['TRH', 'trh', 'h', 1], ['Recirculación', 'ir', '%', 0], ['Purga necesaria', 'qPurgaNec', 'm³/d', 0], ['Carga de sólidos decantador', 'css', 'kg/m²·h', 2]];
     this.$('[data-sim-out]').innerHTML = `<table class="t sim-t"><thead><tr><th>Indicador</th><th class="num">Día real</th><th class="num">Simulado</th><th class="num">Cambio</th></tr></thead><tbody>
       ${filas.map(([t, k, u, d]) => {
         const a = real[k], b = sim[k];
@@ -162,22 +166,28 @@ export class ReactorView extends View {
     const rg = rango(metrica, inst.edadObjetivo);
     const cv = this.$('[data-chart]');
     this.chart?.destroy();
-    const data = resultados.map((r) => (r[metrica] == null ? null : +r[metrica].toFixed(m.dec)));
+    const { data: suave, estimado } = rellenarHuecos(resultados.map((r) => r[metrica]));
+    const data = suave.map((v) => (v == null ? null : +v.toFixed(m.dec)));
     const banda = (v) => lista.map(() => v);
     this.chart = new Chart(cv, {
       type: 'line',
       data: {
         labels: lista.map((x) => fechaCorta(x.fecha)),
         datasets: [
-          { label: m.t, data, borderColor: '#0e9f8e', backgroundColor: 'rgba(14,159,142,.12)', fill: false, tension: 0.3, pointRadius: 2, spanGaps: true },
+          { label: m.t, data, borderColor: '#0e9f8e', backgroundColor: '#0e9f8e', fill: false, tension: 0.3, spanGaps: true,
+            pointRadius: data.map((_, i) => (estimado[i] ? 0 : 2)),
+            segment: {
+              borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [5, 5] : undefined),
+              borderColor: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? 'rgba(14,159,142,.55)' : undefined),
+            } },
           ...(rg && rg.min > 0 ? [{ label: 'mín.', data: banda(rg.min), borderColor: 'rgba(199,119,0,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1.2, fill: false }] : []),
           ...(rg ? [{ label: 'máx.', data: banda(rg.max), borderColor: 'rgba(214,54,61,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1.2, fill: false }] : []),
         ],
       },
       options: {
         interaction: { mode: 'index', intersect: false },
-        scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } }, y: { beginAtZero: true, title: { display: true, text: m.u } } },
-        plugins: { tooltip: { filter: (i) => i.datasetIndex === 0 } },
+        scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } }, y: { beginAtZero: metrica !== 'q', title: { display: true, text: m.u }, ticks: { callback: (v) => num(v, m.dec > 1 ? 2 : m.dec) } } },
+        plugins: { tooltip: { filter: (i) => i.datasetIndex === 0, callbacks: { label: (c) => ` ${m.t}: ${num(c.parsed.y, m.dec)} ${m.u}${estimado[c.dataIndex] ? ' (aprox., sin dato ese día)' : ''}` } } },
       },
     });
   }

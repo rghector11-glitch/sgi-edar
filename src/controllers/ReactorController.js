@@ -2,7 +2,8 @@ import { Controller } from '../core/Controller.js';
 import { ReactorView, METRICAS } from '../views/ReactorView.js';
 import { ReactorModel } from '../models/ReactorModel.js';
 import { ConfigModel } from '../models/ConfigModel.js';
-import { calcular, consejoPurga } from '../models/reactor/calculos.js';
+import { calcular, consejoPurga, aplicarMediaEdad, desglose } from '../models/reactor/calculos.js';
+import { escapeHtml as e } from '../utils/format.js';
 import { imprimirInformeReactor } from '../ui/informeReactor.js';
 import { isoDate } from '../utils/format.js';
 
@@ -31,6 +32,7 @@ export class ReactorController extends Controller {
       parametros: () => this.editarParametros(),
       csv: () => this.csv(),
       informe: () => this.informe(),
+      desglose: (k) => this.verDesglose(k),
     });
     this.view.render({ lineas: this.lineas, linea: this.linea, dias: this.dias, puedeConfigurar: this.can('reactor.configurar') });
     await this.cargar();
@@ -42,7 +44,7 @@ export class ReactorController extends Controller {
     this.lista = lista;
     this.view.renderAviso({ ...inst, volumen: inst.volumen || lista.find((x) => x.d.volumen)?.d.volumen }, this.can('reactor.configurar'));
     if (!lista.length) return this.view.renderVacio();
-    this.res = lista.map((x) => calcular(x.d, inst));
+    this.res = aplicarMediaEdad(lista.map((x) => calcular(x.d, inst)));
     // Día por defecto: el último con datos del reactor
     let idx = lista.length - 1;
     while (idx > 0 && !lista[idx].tieneReactor) idx--;
@@ -50,6 +52,22 @@ export class ReactorController extends Controller {
     this.view.renderTabla(lista, this.res, idx);
     this.view.renderGrafica(lista, this.res, this.metrica, inst);
     this.seleccionar(idx);
+  }
+
+  /** Cómo se calcula un indicador, con los números del día y avisos de datos raros. */
+  verDesglose(k) {
+    const r = this.res?.[this.idx];
+    const x = this.lista?.[this.idx];
+    if (!r) return;
+    const dz = desglose(k, r);
+    if (!dz) return;
+    this.ctx.modal.open({
+      titulo: dz.titulo, subtitulo: `Día ${x.fecha.split('-').reverse().join('/')}${x.dboDe && ['fm', 'cv'].includes(k) ? ` · DBO₅ del ${x.dboDe.split('-').reverse().join('/')}` : ''}`, ancho: 620,
+      body: `<p class="rx-f">${e(dz.formula)}</p>
+        <ol class="rx-pasos">${dz.pasos.map((p) => `<li>${e(p)}</li>`).join('')}</ol>
+        ${dz.avisos.length ? `<div class="alerta warn" style="margin-top:14px"><div><b>Revisa estos datos</b><ul style="margin:4px 0 0;padding-left:18px">${dz.avisos.map((a) => `<li>${e(a)}</li>`).join('')}</ul></div></div>` : '<p class="muted sm" style="margin-top:12px">Los datos de entrada están dentro de lo normal.</p>'}
+        <p class="muted sm" style="margin-top:12px">Los datos salen del Excel diario (Carga de datos) y de «Instalación». Un 0 o una celda vacía se trata como «sin dato».</p>`,
+    });
   }
 
   irDia(f) { const i = this.lista.findIndex((x) => x.fecha === f); if (i >= 0) this.seleccionar(i); }
