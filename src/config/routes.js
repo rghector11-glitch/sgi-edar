@@ -3,6 +3,7 @@ import { AnaliticasController } from '../controllers/AnaliticasController.js';
 import { TareasController } from '../controllers/TareasController.js';
 import { NoConformidadesController } from '../controllers/NoConformidadesController.js';
 import { ModulosController } from '../controllers/ModulosController.js';
+import { MODULOS_TECNICOS } from './app.config.js';
 import { UsuariosController } from '../controllers/UsuariosController.js';
 import { AccesosController } from '../controllers/AccesosController.js';
 import { AjustesController } from '../controllers/AjustesController.js';
@@ -11,6 +12,7 @@ import { SmsController } from '../controllers/SmsController.js';
 import { ReactorController } from '../controllers/ReactorController.js';
 import { CalibracionesController } from '../controllers/CalibracionesController.js';
 import { InventarioController } from '../controllers/InventarioController.js';
+import { ProcedimientosController, ProcedimientoController } from '../controllers/ProcedimientosController.js';
 import { ColectoresController, ColectorController } from '../controllers/ColectoresController.js';
 import { BioHistorialController, BioAnalisisController, BioGuiaController } from '../controllers/BiologiaController.js';
 
@@ -35,6 +37,8 @@ export const ROUTES = [
   { id: 'tareas',     path: '/tareas',           controller: TareasController,          permiso: 'tareas.ver',         titulo: 'Tareas',             icono: 'tasks',   grupo: 'Operación' },
   { id: 'calibraciones', path: '/calibraciones',  controller: CalibracionesController,  permiso: 'calibraciones.ver',  titulo: 'Calibraciones',      icono: 'target',   grupo: 'Operación' },
   { id: 'inventario', path: '/inventario',       controller: InventarioController,      permiso: 'inventario.ver',     titulo: 'Inventario',         icono: 'box',     grupo: 'Operación' },
+  { id: 'procedimientos', path: '/procedimientos', controller: ProcedimientosController, permiso: 'procedimientos.ver', titulo: 'Procedimientos', icono: 'clipboard', grupo: 'Operación' },
+  { id: 'procedimiento',  path: '/procedimientos/:id', controller: ProcedimientoController, permiso: 'procedimientos.ver', titulo: 'Procedimiento',  icono: 'clipboard', grupo: 'Operación', oculto: true },
   { id: 'modulos',    path: '/modulos',          controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulos técnicos',   icono: 'modules', grupo: 'Operación' },
   { id: 'modulo',     path: '/modulos/:archivo', controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulo',             icono: 'modules', grupo: 'Operación', oculto: true },
   { id: 'usuarios',   path: '/usuarios',         controller: UsuariosController,        permiso: 'usuarios.gestionar', titulo: 'Usuarios',           icono: 'users',   grupo: 'Administración' },
@@ -45,7 +49,7 @@ export const ROUTES = [
 /** Menú agrupado, filtrado por los permisos del usuario. */
 export function menuPara(session) {
   const grupos = [];
-  ROUTES.filter((r) => !r.oculto && session.can(r.permiso)).forEach((r) => {
+  ROUTES.filter((r) => !r.oculto && session.can(r.permiso) && (r.id !== 'modulos' || MODULOS_TECNICOS.length)).forEach((r) => {
     let g = grupos.find((x) => x.titulo === r.grupo);
     if (!g) grupos.push((g = { titulo: r.grupo, items: [] }));
     g.items.push(r);
