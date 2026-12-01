@@ -28,5 +28,11 @@ export class LoginController extends Controller {
       },
     });
     this.view.render({ appName, nombrePlanta: publico?.nombre, demo, instalar });
+    try {
+      if (sessionStorage.getItem('sgi-motivo-salida') === 'inactividad') {
+        sessionStorage.removeItem('sgi-motivo-salida');
+        this.view.error('Tu sesión se ha cerrado por inactividad. Vuelve a entrar.');
+      }
+    } catch { /* privado */ }
   }
 }

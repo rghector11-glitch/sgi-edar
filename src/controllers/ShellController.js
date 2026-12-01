@@ -11,6 +11,7 @@ import { InventarioModel } from '../models/InventarioModel.js';
 import { ColectoresModel } from '../models/ColectoresModel.js';
 import { OPCIONES, aplicar, efectiva, propia, guardarPropia, fijarInstalacion } from '../ui/apariencia.js';
 import { icon } from '../ui/icons.js';
+import { vigilarInactividad } from '../ui/inactividad.js';
 
 /**
  * Controlador de la estructura principal (una vez iniciada la sesión):
@@ -48,6 +49,7 @@ export class ShellController extends Controller {
       this.view.setPlanta(c.nombre || '');
       const antes = JSON.stringify(efectiva());
       fijarInstalacion(c.apariencia);
+      if ((c.seguridad?.inactividadMin ?? 30) !== this.minInactividad) this.iniciarInactividad();
       if (JSON.stringify(efectiva()) !== antes) this.repintar();
     });
     this._onAp = () => this.repintar();
@@ -82,9 +84,25 @@ export class ShellController extends Controller {
 
     this.offRoute = bus.on('route', ({ path, route }) => this.view.setActive(path, route.titulo, route.grupo));
 
+    this.iniciarInactividad();
+
     this.router = new Router({ routes: ROUTES, outlet: this.view.outlet, ctx: this.ctx });
     this.ctx.router = this.router;
     this.router.start();
+  }
+
+  /** Cierra la sesión tras X minutos sin usar la app (config/instalacion.seguridad.inactividadMin; 0 = desactivado). */
+  iniciarInactividad() {
+    this.pararInactividad?.();
+    this.minInactividad = this.session.config?.seguridad?.inactividadMin ?? 30;
+    this.pararInactividad = vigilarInactividad({
+      minutos: this.minInactividad,
+      avisar: () => this.ctx.toast.warn('La sesión se cerrará en 1 minuto por inactividad. Toca la pantalla para seguir.'),
+      cerrar: async () => {
+        try { sessionStorage.setItem('sgi-motivo-salida', 'inactividad'); } catch { /* privado */ }
+        await this.ctx.logout();
+      },
+    });
   }
 
   /** Vuelve a pintar la sección actual (las gráficas toman los colores nuevos). */
@@ -145,6 +163,7 @@ export class ShellController extends Controller {
   }
 
   destroy() {
+    this.pararInactividad?.();
     window.removeEventListener('sgi-apariencia', this._onAp);
     this.offRoute?.();
     this.router?.stop();

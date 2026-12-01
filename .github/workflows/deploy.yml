@@ -40,6 +40,10 @@ jobs:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
       - name: Copia 404 (rutas de la SPA)
         run: cp dist/index.html dist/404.html
+      - name: Análisis de seguridad de las librerías (npm audit)
+        run: |
+          npm audit --omit=dev --json > audit.json || true
+          node scripts/auditoria.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -13,6 +13,7 @@ import { ReactorController } from '../controllers/ReactorController.js';
 import { CalibracionesController } from '../controllers/CalibracionesController.js';
 import { InventarioController } from '../controllers/InventarioController.js';
 import { ProcedimientosController, ProcedimientoController } from '../controllers/ProcedimientosController.js';
+import { SeguridadController } from '../controllers/SeguridadController.js';
 import { ColectoresController, ColectorController } from '../controllers/ColectoresController.js';
 import { BioHistorialController, BioAnalisisController, BioGuiaController } from '../controllers/BiologiaController.js';
 
@@ -43,6 +44,7 @@ export const ROUTES = [
   { id: 'modulo',     path: '/modulos/:archivo', controller: ModulosController,         permiso: 'modulos.ver',        titulo: 'Módulo',             icono: 'modules', grupo: 'Operación', oculto: true },
   { id: 'usuarios',   path: '/usuarios',         controller: UsuariosController,        permiso: 'usuarios.gestionar', titulo: 'Usuarios',           icono: 'users',   grupo: 'Administración' },
   { id: 'accesos',    path: '/accesos',          controller: AccesosController,         permiso: 'accesos.ver',        titulo: 'Registro de accesos', icono: 'log',    grupo: 'Administración' },
+  { id: 'seguridad',  path: '/seguridad',        controller: SeguridadController,       permiso: 'seguridad.ver',      titulo: 'Seguridad',          icono: 'shield',  grupo: 'Administración' },
   { id: 'ajustes',    path: '/ajustes',          controller: AjustesController,         permiso: 'ajustes.gestionar',  titulo: 'Ajustes',            icono: 'settings', grupo: 'Administración' },
 ];
 

@@ -16,6 +16,12 @@ export class ConfigModel extends Model {
     return true;
   }
 
+  /** Ajustes de seguridad de la instalación (solo administrador). */
+  async guardarSeguridad(seguridad, firma) {
+    await this.db.set(ConfigModel.PATH, { seguridad, actualizadoPor: firma, actualizadoEn: this.db.now() }, { merge: true });
+    return true;
+  }
+
   watchDoc() {
     this._unsubs.push(this.db.subscribeDoc(ConfigModel.PATH, (c) => {
       this.config = c;

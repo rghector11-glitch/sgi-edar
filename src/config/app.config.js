@@ -57,6 +57,7 @@ export const PERMISOS = {
   'accesos.ver':          ['admin', 'supervisor'],
   'usuarios.gestionar':   ['admin'],
   'ajustes.gestionar':    ['admin'],
+  'seguridad.ver':        ['admin'],
 };
 
 /* ── Parámetros analíticos ──────────────────────────────── */
