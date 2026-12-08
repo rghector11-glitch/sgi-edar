@@ -141,7 +141,6 @@ export class ReactorController extends Controller {
     const l = this.lineas.find((x) => x.id === this.linea);
     imprimirInformeReactor({
       linea: l, inst: this.inst, lista: this.lista, res: this.res, idx: this.idx,
-      grafica: this.view.imagenGrafica(), metrica: METRICAS.find((m) => m.k === this.metrica),
       instalacion: this.session.config?.nombre, appName: this.ctx.appName, autor: this.session.nombre,
     });
   }

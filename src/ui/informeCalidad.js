@@ -1,4 +1,4 @@
-import { Chart } from './charts.js';
+import { graficaImagen } from './graficaInforme.js';
 import { imprimirHtml } from './informeReactor.js';
 import { rellenarHuecos } from '../utils/series.js';
 import { evaluarAnalitica, conformidadSerie } from '../models/calidad.js';
@@ -13,48 +13,8 @@ import { escapeHtml as e, num, fechaCorta } from '../utils/format.js';
  * aunque la app esté en modo oscuro). Los días sin dato van en línea discontinua.
  */
 
-const C = { tinta: '#46566b', rejilla: '#e4e9f0', limite: '#d6363d', conc: '#0e9f8e', rend: '#2f6fd0' };
+const C = { conc: '#0e9f8e', rend: '#2f6fd0' };
 const val = (v) => { const n = Number(v); return v == null || v === '' || !Number.isFinite(n) ? null : n; };
-
-/** Dibuja una gráfica fuera de pantalla y devuelve su imagen (PNG en base64). */
-function graficaImagen({ labels, serie, color, unidad, dec, limite, malo, yMin, yMax }) {
-  const { data, estimado } = serie;
-  const canvas = document.createElement('canvas');
-  canvas.width = 760; canvas.height = 430;
-  const ch = new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        data, borderColor: color, backgroundColor: color + '1a', fill: true, spanGaps: true, borderWidth: 3, tension: 0.3,
-        pointRadius: data.map((v, i) => (estimado[i] || v == null ? 0 : malo(v) ? 6.5 : 3.5)),
-        pointBackgroundColor: data.map((v) => (v != null && malo(v) ? C.limite : color)),
-        pointBorderColor: data.map((v) => (v != null && malo(v) ? C.limite : color)),
-        segment: {
-          borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [8, 7] : undefined),
-          borderColor: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? color + '99' : undefined),
-        },
-      }],
-    },
-    options: {
-      responsive: false, animation: false, devicePixelRatio: 1.6,
-      layout: { padding: { top: 6, right: 10 } },
-      scales: {
-        x: { grid: { display: false }, border: { color: C.rejilla }, ticks: { color: C.tinta, maxTicksLimit: 6, maxRotation: 0, font: { size: 19 } } },
-        y: {
-          beginAtZero: yMin == null, min: yMin ?? undefined, suggestedMax: yMax, max: unidad === '%' ? 100 : undefined,
-          grid: { color: C.rejilla }, border: { display: false },
-          ticks: { color: C.tinta, font: { size: 19 }, maxTicksLimit: 6, callback: (v) => num(v, unidad === '%' ? 0 : dec > 1 ? 1 : dec) },
-          title: { display: true, text: unidad, color: C.tinta, font: { size: 18 } },
-        },
-      },
-      plugins: { legend: { display: false }, tooltip: { enabled: false }, limite: { value: limite.value, label: limite.label, escala: 1.7 } },
-    },
-  });
-  const url = canvas.toDataURL('image/png');
-  ch.destroy();
-  return url;
-}
 
 export function imprimirInformeCalidad({ instalacion, planta, params, limites, items, dias, autor }) {
   const asc = [...items].reverse().filter((a) => a.fecha <= new Date().toISOString().slice(0, 10));
