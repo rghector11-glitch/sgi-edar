@@ -84,7 +84,7 @@ export class ReactorView extends View {
         <div class="card-b"><div class="sim-wrap"><div class="sim-in" data-sim-in></div><div data-sim-out></div></div></div>
       </section>
       <section class="card">
-        <div class="card-h"><div><h3>Tendencias</h3><p>Valores calculados cada día · banda = rango de referencia · línea discontinua = día sin dato (aproximado)</p></div><div class="r"><div class="seg" data-mets>${METRICAS.filter((m) => m.k !== 'od').map((m, i) => `<button data-met="${m.k}" class="${i === 0 ? 'on' : ''}">${m.c}</button>`).join('')}</div></div></div>
+        <div class="card-h"><div><h3>Tendencias</h3><p>Valores calculados cada día · banda = rango de referencia · línea discontinua = día sin dato (aproximado)</p></div><div class="r"><div class="seg" data-mets>${METRICAS.filter((m) => m.k !== 'od').map((m, i) => `<button data-met="${m.k}" class="${i === 0 ? 'on' : ''}">${m.c}</button>`).join('')}<button data-met="qpur">Q / Purga</button></div></div></div>
         <div class="card-b"><div class="chart-box"><canvas data-chart></canvas></div></div>
       </section>
       <section class="card">
@@ -163,6 +163,7 @@ export class ReactorView extends View {
   }
 
   renderGrafica(lista, resultados, metrica, inst) {
+    if (metrica === 'qpur') return this.graficaQPurga(lista, resultados);
     const m = METRICAS.find((x) => x.k === metrica);
     const rg = rango(metrica, inst.edadObjetivo);
     const cv = this.$('[data-chart]');
@@ -189,6 +190,46 @@ export class ReactorView extends View {
         interaction: { mode: 'index', intersect: false },
         scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } }, y: { beginAtZero: metrica !== 'q', title: { display: true, text: m.u }, ticks: { callback: (v) => num(v, m.dec > 1 ? 2 : m.dec) } } },
         plugins: { tooltip: { filter: (i) => i.datasetIndex === 0, callbacks: { label: (c) => ` ${m.t}: ${num(c.parsed.y, m.dec)} ${m.u}${estimado[c.dataIndex] ? ' (aprox., sin dato ese día)' : ''}` } } },
+      },
+    });
+  }
+
+  /** Caudal de entrada (línea, eje izq.) frente a caudal de purga (barras, eje dcho.). */
+  graficaQPurga(lista, resultados) {
+    const cv = this.$('[data-chart]');
+    this.chart?.destroy();
+    const { data: q, estimado } = rellenarHuecos(resultados.map((r) => r.entradas?.Q), { ceroEsHueco: true });
+    const pur = resultados.map((r) => (r.entradas?.Qw == null ? null : +r.entradas.Qw));
+    const qv = q.map((v) => (v == null ? null : Math.round(v)));
+    this.chart = new Chart(cv, {
+      data: {
+        labels: lista.map((x) => fechaCorta(x.fecha)),
+        datasets: [
+          { type: 'line', label: 'Caudal de entrada', data: qv, yAxisID: 'y', borderColor: marca(), backgroundColor: marca(), fill: false, tension: 0.3, spanGaps: true, order: 1,
+            pointRadius: qv.map((_, i) => (estimado[i] ? 0 : 2)),
+            segment: {
+              borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [5, 5] : undefined),
+              borderColor: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? marca() + '8c' : undefined),
+            } },
+          { type: 'bar', label: 'Caudal de purga', data: pur, yAxisID: 'y2', backgroundColor: 'rgba(199,119,0,.55)', borderColor: 'rgba(199,119,0,.9)', borderWidth: 1, borderRadius: 3, maxBarThickness: 14, order: 2 },
+        ],
+      },
+      options: {
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
+          y: { beginAtZero: false, position: 'left', title: { display: true, text: 'Entrada m³/d' }, ticks: { callback: (v) => num(v) } },
+          y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Purga m³/d' }, ticks: { callback: (v) => num(v) } },
+        },
+        plugins: {
+          legend: { display: true },
+          tooltip: { callbacks: {
+            label: (c) => (c.datasetIndex === 0
+              ? ` Entrada: ${num(c.parsed.y)} m³/d${estimado[c.dataIndex] ? ' (aprox., sin dato ese día)' : ''}`
+              : ` Purga: ${c.parsed.y == null ? '—' : num(c.parsed.y, 1) + ' m³/d'}`),
+            footer: (items) => { const i = items[0]?.dataIndex; const a = qv[i], b = pur[i]; return a && b != null ? `Purga = ${num((b / a) * 100, 2)} % del caudal de entrada` : ''; },
+          } },
+        },
       },
     });
   }
