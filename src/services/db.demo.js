@@ -96,6 +96,19 @@ export class DemoDb {
     }
   }
 
+  async volcar(col) { return Object.entries(this.data[col] || {}).map(([id, d]) => ({ id, data: structuredClone(d) })); }
+  async restaurar(col, docs) {
+    const c = this.#col(col);
+    docs.forEach((d) => { c[d.id] = structuredClone(d.data); });
+    this.#save();
+  }
+  async vaciar(col) {
+    const n = Object.keys(this.data[col] || {}).length;
+    delete this.data[col];
+    this.#save();
+    return n;
+  }
+
   #run(col, { where = [], orderBy, limit } = {}) {
     let rows = Object.entries(this.data[col] || {}).map(([id, d]) => ({ id, ...structuredClone(d) }));
     for (const [f, op, v] of where) rows = rows.filter((r) => cmp(getPath(r, f), op, v));

@@ -213,7 +213,8 @@ service cloud.firestore {
     match /cargas/{id} {
       allow create: if activo() && firmaPropia('por');
       allow read: if esSupervisor() || (activo() && resource.data.por.uid == request.auth.uid);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if esAdmin(); // solo al restablecer la instalación
     }
 
     // ── Registro de accesos (solo añadir) ─────────────────────────

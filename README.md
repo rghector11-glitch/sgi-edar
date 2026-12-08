@@ -149,3 +149,20 @@ nombre en `VITE_APP_NAME`, iconos en `public/icons/`.
 - Al cargar, la app enseña una vista previa (nuevo / cambia / sin cambios) antes de escribir nada.
   Las celdas vacías no borran datos. Volver a cargar el mismo archivo no duplica nada.
 - También admite la `plantilla_datos_unificada.xlsx` del SGI anterior (cabeceras con sufijo EDARi/EDARu).
+
+## Nueva instalación o nuevo cliente
+
+La versión base está marcada en GitHub con la etiqueta **v1.0-base**. Para cada planta nueva:
+
+1. **Código:** en GitHub, desde el repositorio plantilla → **Use this template** → crea un repositorio nuevo (por ejemplo `sgi-edar-cliente`).
+2. **Base de datos:** crea un proyecto **nuevo** en Firebase (nunca compartas el de otra planta). Activa Authentication (correo/contraseña) y Firestore, y publica `firestore.rules`.
+3. **Claves:** copia las claves del proyecto nuevo en *Settings → Secrets and variables → Actions* del repositorio nuevo (los mismos nombres que en `.env.example`). Activa GitHub Pages con «GitHub Actions».
+4. **Primer arranque:** al abrir la web, el asistente de instalación crea el administrador. Después, en **Ajustes**, pon nombre, titular, líneas y límites de vertido; en **Apariencia**, logo y colores.
+
+## Copia de seguridad y restablecer
+
+En **Ajustes → Copia de seguridad y restablecer** (solo administrador):
+
+- **Descargar copia:** todos los datos en un `.json` (guárdalo fuera de la carpeta del programa y nunca en GitHub).
+- **Restaurar desde copia:** recupera los apartados que elijas; opcionalmente también la configuración.
+- **Restablecer datos:** borra los apartados que marques para empezar de cero. Los usuarios, la configuración y el registro de accesos nunca se borran.

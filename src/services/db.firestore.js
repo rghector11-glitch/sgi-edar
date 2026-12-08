@@ -72,6 +72,34 @@ export class FirestoreDb {
     await b.commit();
   }
 
+  /** Copia de seguridad: todos los documentos de una colección, sin normalizar (fechas como {__ts}). */
+  async volcar(col) {
+    const s = await getDocs(collection(this.fs, col));
+    return s.docs.map((d) => ({ id: d.id, data: codificar(d.data()) }));
+  }
+
+  /** Restaura documentos de una copia (sobrescribe los que tengan el mismo id). */
+  async restaurar(col, docs) {
+    for (let i = 0; i < docs.length; i += 400) {
+      const b = writeBatch(this.fs);
+      docs.slice(i, i + 400).forEach((d) => b.set(doc(this.fs, `${col}/${d.id}`), decodificar(d.data)));
+      await b.commit();
+    }
+  }
+
+  /** Borra todos los documentos de una colección, por tandas. Devuelve cuántos. */
+  async vaciar(col) {
+    let n = 0;
+    for (;;) {
+      const s = await getDocs(query(collection(this.fs, col), limit(400)));
+      if (s.empty) return n;
+      const b = writeBatch(this.fs);
+      s.docs.forEach((d) => b.delete(d.ref));
+      await b.commit();
+      n += s.size;
+    }
+  }
+
   #q(col, { where: ws = [], orderBy: ob, limit: lim } = {}) {
     const parts = ws.map(([f, op, v]) => where(f, op, v));
     if (ob) parts.push(orderBy(ob[0], ob[1] || 'asc'));
@@ -90,4 +118,18 @@ function normalizar(obj) {
     return out;
   }
   return obj;
+}
+
+/** Fechas de Firestore → {__ts: ms} para guardarlas en JSON sin perder el tipo. */
+function codificar(v) {
+  if (v instanceof Timestamp) return { __ts: v.toMillis() };
+  if (Array.isArray(v)) return v.map(codificar);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, codificar(x)]));
+  return v;
+}
+function decodificar(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && typeof v.__ts === 'number') return Timestamp.fromMillis(v.__ts);
+  if (Array.isArray(v)) return v.map(decodificar);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, decodificar(x)]));
+  return v;
 }
