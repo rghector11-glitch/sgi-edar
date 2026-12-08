@@ -328,8 +328,18 @@ export class CalibracionesController extends Controller {
         1. Abre la consola de Firebase del <b>proyecto antiguo</b> → <b>Realtime Database</b>.<br>
         2. Pulsa sobre el nodo <b>calibraciones</b> → menú <b>⋮</b> → <b>Exportar JSON</b>.<br>
         3. Selecciona aquí el archivo descargado. Los TAG que ya existan en el mismo ámbito se saltan (puedes repetir la importación sin duplicar).</div>
+        <div class="crit-nota" style="margin:0 0 14px"><b>¿Dice que no hay instrumentos pero en la app antigua sí los ves?</b> Entonces están guardados solo en el navegador:<br>
+        1. Abre la app antigua en el ordenador donde ves las calibraciones al día y entra en Calibraciones.<br>
+        2. Pulsa <b>F12</b> → pestaña <b>Console</b>. Si Chrome lo pide, escribe <code>allow pasting</code> y Enter.<br>
+        3. Pulsa <b>Copiar código</b>, pégalo en la consola y pulsa Enter. Se descarga <b>calibraciones-antiguas.json</b>.<br>
+        4. Selecciona aquí ese archivo.
+        <div style="margin-top:8px"><button type="button" class="btn btn-sm" data-copiar>${icon('clipboard', 14)} Copiar código</button></div></div>
         <label class="btn btn-primary" style="cursor:pointer">${icon('upload', 16)} Elegir archivo .json<input type="file" accept=".json,application/json" hidden data-file></label>
         <div data-imp style="margin-top:14px"></div>`,
+    });
+    m.el.querySelector('[data-copiar]').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(CODIGO_EXTRAER); this.ctx.toast.ok('Código copiado. Pégalo en la consola de la app antigua.'); }
+      catch { this.ctx.modal.open({ titulo: 'Copia este código', ancho: 640, body: `<textarea class="input mono" rows="10" readonly style="width:100%">${e(CODIGO_EXTRAER)}</textarea>` }); }
     });
     m.el.querySelector('[data-file]').addEventListener('change', async (ev) => {
       const file = ev.target.files[0];
@@ -337,7 +347,7 @@ export class CalibracionesController extends Controller {
       let bloques;
       try { bloques = this.model.analizarAntiguo(JSON.parse(await file.text())); } catch { bloques = null; }
       const zona = m.el.querySelector('[data-imp]');
-      if (!bloques?.length) { zona.innerHTML = '<div class="form-err">El archivo no contiene instrumentos del programa anterior. Comprueba que exportaste el nodo «calibraciones».</div>'; return; }
+      if (!bloques?.length) { zona.innerHTML = '<div class="form-err">El archivo no contiene instrumentos del programa anterior. Si en la app antigua sí los ves, usa el código de «Copiar código» para sacarlos del navegador.</div>'; return; }
       const sugerir = (k) => (k === 'lab' ? 'laboratorio' : this.ambitos.find((a) => a.id.toLowerCase() === k.toLowerCase() || a.nombre.toLowerCase() === k.toLowerCase())?.id || '');
       zona.innerHTML = `<table class="pt-tabla"><thead><tr><th>Bloque</th><th>Contenido</th><th>Importar en</th></tr></thead><tbody>
         ${bloques.map((b) => `<tr><td><b class="mono">${e(b.clave)}</b></td><td>${b.instrumentos.length} instrumentos · ${b.registros.length} registros</td>
@@ -356,3 +366,4 @@ export class CalibracionesController extends Controller {
   destroy() { this.chartFicha?.destroy(); super.destroy(); }
 }
 
+const CODIGO_EXTRAER = "(()=>{const o={calibraciones:{}};let t=null;try{t=JSON.parse(localStorage.getItem('ute-guimar-global-thresholds'))}catch(e){}['lab','edari','edaru'].forEach(p=>{const g=k=>{try{return JSON.parse(localStorage.getItem('ute-guimar-'+p+'-'+k))||[]}catch(e){return[]}};const i=g('instruments');if(i.length)o.calibraciones[p]={instruments:i,records:g('records'),thresholds:t};});const r=Object.entries(o.calibraciones).map(([k,v])=>k+': '+v.instruments.length+' instrumentos, '+v.records.length+' registros');if(!r.length){console.log('No hay calibraciones guardadas en este navegador');return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='calibraciones-antiguas.json';document.body.appendChild(a);a.click();a.remove();console.log('Descargado calibraciones-antiguas.json -> '+r.join(' | '));})()";

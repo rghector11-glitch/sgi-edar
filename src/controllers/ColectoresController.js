@@ -2,7 +2,7 @@ import { Controller } from '../core/Controller.js';
 import { ColectoresView, ColectorView } from '../views/ColectoresView.js';
 import { ColectoresModel, TIPOS_TRABAJO, puntosKml, agruparPuntos } from '../models/ColectoresModel.js';
 import { comprimirFoto } from '../models/BiologiaModel.js';
-import { cargarLeaflet, crearMapa, iconoPozo, estadoPozo, ESTADOS_POZO, PALETA_RUTAS, longitudRuta, planoEsquematico } from '../ui/mapa.js';
+import { cargarLeaflet, crearMapa, iconoPozo, estadoPozo, ESTADOS_POZO, PALETA_RUTAS, conCoords, longitudRuta, planoEsquematico } from '../ui/mapa.js';
 import { imprimirHtml } from '../ui/informeReactor.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml as e, isoDate, fechaCorta, num } from '../utils/format.js';
@@ -35,8 +35,8 @@ export class ColectoresController extends Controller {
       if (!this.view.$('[data-map]')) return;
       this.map = crearMapa(this.L, this.view.$('[data-map]'));
       this.capa = this.L.layerGroup().addTo(this.map);
-      this.pintarMapa(true);
-    } catch (err) { console.error(err); this.ctx.toast.error('No se pudo cargar el mapa.'); }
+    } catch (err) { console.error(err); this.ctx.toast.error('No se pudo cargar el mapa.'); return; }
+    try { this.pintarMapa(true); } catch (err) { console.error(err); this.ctx.toast.error('Algún pozo tiene datos no válidos: ' + (err?.message || err)); }
   }
 
   rutas() {
@@ -44,7 +44,7 @@ export class ColectoresController extends Controller {
     return m.colectores.map((c) => {
       const ps = m.pozosDe(c.id);
       const ult = m.registros.find((r) => r.colector === c.id);
-      return { ...c, color: m.colorDe(c), n: ps.length, conteo: m.conteo(ps), long: longitudRuta(ps.filter((p) => typeof p.lat === 'number')), ultimo: ult?.fecha, visible: !this.ocultas.has(c.id) };
+      return { ...c, color: m.colorDe(c), n: ps.length, conteo: m.conteo(ps), long: longitudRuta(ps.filter(conCoords)), ultimo: ult?.fecha, visible: !this.ocultas.has(c.id) };
     });
   }
 
@@ -61,7 +61,7 @@ export class ColectoresController extends Controller {
     this.capa.clearLayers();
     const todos = [];
     this.rutas().filter((r) => r.visible).forEach((r) => {
-      const ps = this.model.pozosDe(r.id).filter((p) => typeof p.lat === 'number');
+      const ps = this.model.pozosDe(r.id).filter(conCoords);
       if (ps.length > 1) L.polyline(ps.map((p) => [p.lat, p.lon]), { color: r.color, weight: 4, opacity: 0.85 }).addTo(this.capa);
       ps.forEach((p) => {
         const est = estadoPozo(p.estado);
@@ -71,6 +71,10 @@ export class ColectoresController extends Controller {
       });
     });
     if (encuadrar && todos.length) { this.map.fitBounds(L.latLngBounds(todos), { padding: [40, 40], maxZoom: 16 }); this._encuadrado = true; }
+    if (encuadrar && !this._avisoSinCoords) {
+      const sin = this.rutas().reduce((n, r) => n + this.model.pozosDe(r.id).filter((p) => !conCoords(p)).length, 0);
+      if (sin) { this._avisoSinCoords = true; this.ctx.toast.warn(`${sin} pozo${sin === 1 ? '' : 's'} sin coordenadas: no salen en el mapa. Entra en su ruta y edítalos para situarlos.`); }
+    }
   }
 
   async editarRuta(id) {
@@ -149,8 +153,8 @@ export class ColectorController extends Controller {
       this.map = crearMapa(this.L, this.view.$('[data-map]'));
       this.capa = this.L.layerGroup().addTo(this.map);
       this.map.on('click', (ev) => this.clickMapa(ev.latlng));
-      this.pintarMapa(true);
     } catch (err) { console.error(err); this.ctx.toast.error('No se pudo cargar el mapa.'); }
+    try { if (this.map) this.pintarMapa(true); } catch (err) { console.error(err); this.ctx.toast.error('Algún pozo tiene datos no válidos: ' + (err?.message || err)); }
     if (pozoInicial && this.model.pozo(pozoInicial)) this.seleccionar(pozoInicial, true);
   }
 
@@ -163,7 +167,7 @@ export class ColectorController extends Controller {
     const ps = this.model.pozosDe(this.cid);
     const nReg = {};
     this.model.registros.forEach((r) => { if (r.colector === this.cid) nReg[r.pozoId] = (nReg[r.pozoId] || 0) + 1; });
-    this.view.renderStats(this.model.conteo(ps), ps.length, longitudRuta(ps.filter((p) => typeof p.lat === 'number')));
+    this.view.renderStats(this.model.conteo(ps), ps.length, longitudRuta(ps.filter(conCoords)));
     this.view.renderLista(this.pozosFiltrados(), { sel: this.sel, nReg });
     this.pintarMapa();
   }
@@ -173,7 +177,7 @@ export class ColectorController extends Controller {
     const L = this.L, ruta = this.ruta;
     this.capa.clearLayers();
     this.marcadores = {};
-    const ps = this.pozosFiltrados().filter((p) => typeof p.lat === 'number');
+    const ps = this.pozosFiltrados().filter(conCoords);
     if (ps.length > 1) L.polyline(ps.map((p) => [p.lat, p.lon]), { color: ruta.color, weight: 3, opacity: 0.7, dashArray: '6 5' }).addTo(this.capa);
     ps.forEach((p) => {
       const m = L.marker([p.lat, p.lon], { icon: iconoPozo(L, { num: p.num, color: estadoPozo(p.estado).color, sel: p.id === this.sel }), title: p.nombre })
@@ -188,7 +192,7 @@ export class ColectorController extends Controller {
     if (!p) return;
     this.sel = pid;
     this.pintar();
-    if (this.map && typeof p.lat === 'number') this.map.flyTo([p.lat, p.lon], Math.max(this.map.getZoom(), 17), { duration: 0.6 });
+    if (this.map && conCoords(p)) this.map.flyTo([p.lat, p.lon], Math.max(this.map.getZoom(), 17), { duration: 0.6 });
     if (abrirFicha) this.ficha(pid);
   }
 
@@ -391,7 +395,7 @@ export class ColectorController extends Controller {
       w1.columns = [{ header: 'Nº', width: 6 }, { header: 'Nombre', width: 16 }, { header: 'Profundidad', width: 14 }, { header: 'Estado', width: 15 }, { header: 'Latitud', width: 12 }, { header: 'Longitud', width: 12 }, { header: 'Mapa', width: 14 }, { header: 'Registros', width: 10 }, { header: 'Notas', width: 44 }];
       ps.forEach((p) => {
         const r = w1.addRow([p.num, p.nombre, p.profundidad, estadoPozo(p.estado).texto, p.lat, p.lon, '', this.model.registrosDe(p.id).length, p.notas]);
-        if (typeof p.lat === 'number') { r.getCell(7).value = { text: 'Ver ubicación', hyperlink: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}` }; r.getCell(7).font = { color: { argb: 'FF2F6FD0' }, underline: true }; }
+        if (conCoords(p)) { r.getCell(7).value = { text: 'Ver ubicación', hyperlink: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}` }; r.getCell(7).font = { color: { argb: 'FF2F6FD0' }, underline: true }; }
       });
       cab(w1);
       const w2 = wb.addWorksheet('Historial');
@@ -435,7 +439,7 @@ export class ColectorController extends Controller {
     const cuerpo = ps.filter((p) => !d.soloConRegistros || m.registrosDe(p.id).length).map((p) => {
       const regs = m.registrosDe(p.id);
       return `<div class="pz"><h3>Pozo ${e(p.num)} — ${e(p.nombre)}</h3>
-        <table><tr><th>Profundidad</th><td>${e(p.profundidad || '—')}</td><th>Estado</th><td>${estadoPozo(p.estado).texto}</td><th>Coordenadas</th><td>${typeof p.lat === 'number' ? `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` : '—'}</td></tr>
+        <table><tr><th>Profundidad</th><td>${e(p.profundidad || '—')}</td><th>Estado</th><td>${estadoPozo(p.estado).texto}</td><th>Coordenadas</th><td>${conCoords(p) ? `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` : '—'}</td></tr>
         ${p.notas ? `<tr><th>Notas</th><td colspan="5">${e(p.notas)}</td></tr>` : ''}</table>
         ${regs.length ? `<table style="margin-top:6px"><tr><th>Fecha</th><th>Tipo</th><th>Técnico</th><th>Estado result.</th><th>Descripción</th><th>Fotos</th></tr>
           ${regs.map((r) => `<tr><td>${fechaCorta(r.fecha)}</td><td>${e(r.tipo)}</td><td>${e(r.tecnico || '—')}</td><td>${estadoPozo(r.resultado).texto}</td><td>${e(r.descripcion || '—')}</td><td>${r.nFotos || '—'}</td></tr>`).join('')}</table>
@@ -444,7 +448,7 @@ export class ColectorController extends Controller {
     }).join('');
     const html = `${css}<header><div><h1>${e(ruta.nombre)}</h1><div class="sub">${e(this.session.config?.nombre || 'EDAR')}${ruta.descripcion ? ' · ' + e(ruta.descripcion) : ''}</div></div>
       <div class="sub" style="text-align:right">Emitido: ${new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}<br>${e(this.session.nombre || '')}</div></header>
-      <p class="sub">${ps.length} pozos · ${num(longitudRuta(ps.filter((p) => typeof p.lat === 'number')))} m de recorrido · ${Object.entries(ESTADOS_POZO).map(([k, v]) => `${v.texto}: ${c[k]}`).join(' · ')}</p>
+      <p class="sub">${ps.length} pozos · ${num(longitudRuta(ps.filter(conCoords)))} m de recorrido · ${Object.entries(ESTADOS_POZO).map(([k, v]) => `${v.texto}: ${c[k]}`).join(' · ')}</p>
       <img class="plano" src="${plano}" alt="Plano de la ruta"><p class="sub">Plano esquemático de la ruta (orden de pozos y estado actual).</p>${cuerpo}`;
     imprimirHtml(html, `Informe ${ruta.nombre}`);
   }

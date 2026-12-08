@@ -18,6 +18,18 @@ export const ESTADOS_POZO = {
 };
 export const estadoPozo = (k) => ESTADOS_POZO[k] || ESTADOS_POZO.operativo;
 
+/** Convierte una coordenada (número o texto con coma o punto) en número válido, o null. */
+export function coord(v) {
+  if (v == null || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+/** ¿El pozo tiene una posición válida para pintarlo? (descarta NaN, vacíos y 0,0) */
+export const conCoords = (p) => {
+  const la = p?.lat, lo = p?.lon;
+  return Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0);
+};
+
 export const PALETA_RUTAS = ['#0e9f8e', '#3a7bd5', '#e0902a', '#d64f6b', '#8a6fd8', '#0ea5c6', '#c2569e', '#6b8e23'];
 
 /** Crea un mapa base centrado en (lat, lon). */
@@ -57,7 +69,7 @@ export function planoEsquematico(pozos, { ancho = 1000, alto = 460 } = {}) {
   c.width = ancho; c.height = alto;
   const g = c.getContext('2d');
   g.fillStyle = '#f4f7fa'; g.fillRect(0, 0, ancho, alto);
-  const ps = pozos.filter((p) => typeof p.lat === 'number' && typeof p.lon === 'number');
+  const ps = pozos.filter(conCoords);
   if (!ps.length) return c.toDataURL('image/png');
   const pad = 40, ley = 40, h = alto - ley;
   let [a, b] = [Math.min(...ps.map((p) => p.lat)), Math.max(...ps.map((p) => p.lat))];

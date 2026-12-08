@@ -113,12 +113,20 @@ export class CalibracionModel extends Model {
    * mapa: { lab: 'laboratorio', edari: '<idLinea>', … }
    */
   analizarAntiguo(json) {
-    const raiz = json?.calibraciones || json;
+    // Busca en cualquier nivel del JSON los bloques con «instruments» (lab, edari, edaru…)
     const out = [];
-    Object.entries(raiz || {}).forEach(([clave, v]) => {
-      const ins = lista(v?.instruments), recs = lista(v?.records);
-      if (ins.length) out.push({ clave, instrumentos: ins, registros: recs, umbrales: v.thresholds || null });
-    });
+    const visto = new Set();
+    const buscar = (nodo, clave, prof) => {
+      if (!nodo || typeof nodo !== 'object' || prof > 5 || visto.has(nodo)) return;
+      visto.add(nodo);
+      const ins = lista(nodo.instruments);
+      if (ins.length && ins.some((i) => i && (i.tag || i.id))) {
+        out.push({ clave: out.some((b) => b.clave === clave) ? `${clave}_${out.length}` : clave, instrumentos: ins, registros: lista(nodo.records), umbrales: nodo.thresholds || null });
+        return;
+      }
+      Object.entries(nodo).forEach(([k, v]) => buscar(v, k, prof + 1));
+    };
+    buscar(json, 'calibraciones', 0);
     return out;
   }
 

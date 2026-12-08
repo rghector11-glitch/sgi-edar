@@ -1,5 +1,5 @@
 import { Model } from '../core/Model.js';
-import { distanciaM, PALETA_RUTAS } from '../ui/mapa.js';
+import { distanciaM, PALETA_RUTAS, coord } from '../ui/mapa.js';
 import { isoDate } from '../utils/format.js';
 
 export const TIPOS_TRABAJO = ['Inspección', 'Limpieza', 'Mantenimiento', 'Avería', 'Reparación'];
@@ -175,7 +175,7 @@ export class ColectoresModel extends Model {
         const pid = `imp_${cid}_${String(w.id).replace(/\W/g, '')}`;
         ops.push({ type: 'set', path: `pozos/${pid}`, data: {
           colector: cid, num: Number(w.num) || 0, nombre: w.name || `Pozo ${w.num}`, profundidad: w.depth || '', estado: ESTADO_ANTIGUO[w.state] || 'operativo',
-          lat: Number(w.lat), lon: Number(w.lon), notas: w.notes || '', origen: 'importado', creadoPor: firma, creadoEn: Date.now(), actualizadoPor: firma, actualizadoEn: Date.now(),
+          lat: coord(w.lat ?? w.latitude), lon: coord(w.lon ?? w.lng ?? w.longitude), notas: w.notes || '', origen: 'importado', creadoPor: firma, creadoEn: Date.now(), actualizadoPor: firma, actualizadoEn: Date.now(),
         } });
         nP++;
         const recs = Array.isArray(r.records?.[w.id]) ? r.records[w.id] : Object.values(r.records?.[w.id] || {});

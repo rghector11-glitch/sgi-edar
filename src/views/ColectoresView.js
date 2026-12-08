@@ -2,7 +2,7 @@ import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { kpi, vacio, tag } from '../ui/partials.js';
 import { escapeHtml as e, fechaCorta, num } from '../utils/format.js';
-import { ESTADOS_POZO, estadoPozo } from '../ui/mapa.js';
+import { ESTADOS_POZO, estadoPozo, conCoords } from '../ui/mapa.js';
 
 const chipsEstado = (c) => Object.entries(ESTADOS_POZO).filter(([k]) => c[k]).map(([k, v]) => `<span class="pz-chip" style="--c:${v.color}">${c[k]} ${v.texto.toLowerCase()}</span>`).join('');
 const distTxt = (m) => (m >= 1000 ? `${num(m / 1000, 2)} km` : `${num(m)} m`);
@@ -110,12 +110,12 @@ export class ColectorView extends View {
   // ── Ficha del pozo (en ventana) ─────────────────────────────
   fichaHtml({ p, regs, puedeGestionar, puedeRegistrar }) {
     const est = estadoPozo(p.estado);
-    const coords = typeof p.lat === 'number' ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}` : '—';
+    const coords = conCoords(p) ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}` : '—';
     return `<div class="ficha-cal">
       <div class="ficha-top">${tag(est.texto, est.clase)} <span class="muted sm">Pozo nº ${e(p.num ?? '?')} · profundidad ${e(p.profundidad || '—')}</span></div>
       <dl class="kv kv-2">
         <dt>Coordenadas</dt><dd class="mono sm">${coords}</dd>
-        <dt>Ubicación</dt><dd>${typeof p.lat === 'number' ? `<a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">${icon('external', 13)} Google Maps</a> · <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Cómo llegar</a>` : '—'}</dd>
+        <dt>Ubicación</dt><dd>${conCoords(p) ? `<a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">${icon('external', 13)} Google Maps</a> · <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Cómo llegar</a>` : '—'}</dd>
         ${p.notas ? `<dt>Notas</dt><dd style="grid-column:2/-1">${e(p.notas)}</dd>` : ''}
       </dl>
       <div class="ficha-acc" style="border:0;padding:0">
