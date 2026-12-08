@@ -46,16 +46,153 @@ export const ESCRITURAS = [
   { ruta: 'accesos/zz_prueba_seguridad', t: 'Falsear el registro de accesos', data: { uid: 'x', evento: 'login' } },
 ];
 
+/**
+ * Comprobaciones en la consola (lo que la app no puede ver por sí misma).
+ * Cada una lleva su guía: por qué importa, pasos, qué debes ver y qué hacer si no está bien.
+ * En los enlaces, {p} = id del proyecto de Firebase y {repo} = repositorio de GitHub (si se conoce).
+ */
 export const CHECKLIST = [
-  { k: 'region', t: 'Los datos están en una región de la Unión Europea', d: 'Consola de Firebase → Firestore Database → la ubicación aparece arriba (p. ej. «eur3» o «europe-west»). Se elige al crear la base de datos y no se puede cambiar.' },
-  { k: 'dominios', t: 'Solo los dominios propios pueden iniciar sesión', d: 'Authentication → Settings → Authorized domains. Deja solo el dominio de GitHub Pages de la app (y localhost si se usa para pruebas).' },
-  { k: 'enumeracion', t: 'Protección contra enumeración de correos activada', d: 'Authentication → Settings → User actions → «Email enumeration protection». Impide averiguar qué correos tienen cuenta.' },
-  { k: 'password', t: 'Política de contraseñas configurada', d: 'Authentication → Settings → Password policy. Recomendado: mínimo 8 caracteres con mayúsculas, minúsculas y números.' },
-  { k: 'reglas', t: 'Reglas de seguridad publicadas y al día', d: 'Firestore Database → Rules: deben coincidir con el archivo firestore.rules del repositorio (fecha de publicación reciente).' },
-  { k: 'copias', t: 'Copias de seguridad programadas', d: 'Firestore → Disaster recovery / Backups (requiere plan Blaze). Recomendado: copia diaria con retención de 7 días o más.' },
-  { k: 'consola', t: 'Acceso a la consola de Firebase controlado', d: 'Project settings → Users and permissions: solo las personas necesarias, con verificación en dos pasos en su cuenta de Google.' },
-  { k: 'github', t: 'Repositorio de GitHub protegido', d: 'Cuentas con verificación en dos pasos; las claves solo en Settings → Secrets; el archivo .env nunca subido (está en .gitignore).' },
-  { k: 'appcheck', t: 'App Check activado (opcional, recomendado)', d: 'App Check → registrar la web con reCAPTCHA Enterprise. Impide que se use la base de datos desde fuera de la app aunque alguien copie la configuración.' },
+  {
+    k: 'region', t: 'Los datos están en una región de la Unión Europea',
+    por: 'El RGPD pide saber dónde se guardan los datos. Si están en la UE, no hay transferencia internacional que justificar.',
+    pasos: [
+      'Abre la consola de Firebase y entra en tu proyecto.',
+      'Pulsa el engranaje (arriba a la izquierda) → «Configuración del proyecto» → pestaña «General».',
+      'Busca «Ubicación predeterminada de los recursos de GCP» (o en Google Cloud → Firestore → Bases de datos, columna «Ubicación»).',
+    ],
+    ver: 'Una ubicación europea: «eur3» (varias regiones de Europa) o una que empiece por «europe-» (p. ej. europe-west1, Bélgica).',
+    mal: 'La ubicación no se puede cambiar una vez creada la base de datos. Si está fuera de la UE, habría que crear un proyecto nuevo en Europa y migrar los datos (es lo mismo que la importación de datos: se puede hacer). Mientras tanto, Google sigue cubriendo la transferencia con sus cláusulas contractuales tipo.',
+    links: [{ t: 'Configuración del proyecto', url: 'https://console.firebase.google.com/project/{p}/settings/general' }, { t: 'Bases de datos (Google Cloud)', url: 'https://console.cloud.google.com/firestore/databases?project={p}' }],
+  },
+  {
+    k: 'dominios', t: 'La clave de la web solo funciona desde tu dominio',
+    por: 'La configuración de Firebase que lleva la web es pública. Si se restringe la clave a tu dominio, nadie puede usarla desde otra página para atacar el inicio de sesión.',
+    pasos: [
+      'En Firebase → Authentication → Configuración → «Dominios autorizados»: deja solo tu dominio de GitHub Pages (usuario.github.io), localhost (si haces pruebas) y el dominio …firebaseapp.com que viene por defecto. Borra los que no reconozcas.',
+      'En Google Cloud → «APIs y servicios» → «Credenciales», abre la clave llamada «Browser key (auto created by Firebase)».',
+      'En «Restricciones de aplicaciones» elige «Sitios web» y añade: https://usuario.github.io/*, https://TU-PROYECTO.firebaseapp.com/* y, si lo usas, http://localhost:5173/*.',
+      'Guarda. Tarda unos minutos en aplicarse.',
+    ],
+    ver: 'En la clave aparece «Sitios web» con solo tus direcciones. En Dominios autorizados solo están los tuyos.',
+    mal: 'Si después de restringir la clave no puedes entrar en la app, revisa que la dirección esté bien escrita (con https:// y /* al final). Quitar la restricción lo devuelve todo a como estaba.',
+    links: [{ t: 'Authentication → Configuración', url: 'https://console.firebase.google.com/project/{p}/authentication/settings' }, { t: 'Credenciales (Google Cloud)', url: 'https://console.cloud.google.com/apis/credentials?project={p}' }],
+  },
+  {
+    k: 'enumeracion', t: 'Protección contra enumeración de correos activada',
+    por: 'Sin ella, alguien podría averiguar qué correos tienen cuenta en la app probando direcciones (y luego intentar adivinar sus contraseñas).',
+    pasos: [
+      'Firebase → Authentication → pestaña «Configuración».',
+      'En el panel «Gestión de cuentas de usuario», entra en «Acciones de usuario».',
+      'Marca «Protección contra la enumeración de correos (recomendado)» y pulsa «Guardar».',
+    ],
+    ver: 'La casilla marcada. En los proyectos creados después de septiembre de 2023 viene activada de serie.',
+    mal: 'Actívala: la app no depende de nada de lo que esta opción cambia, no afecta al funcionamiento.',
+    links: [{ t: 'Authentication → Configuración', url: 'https://console.firebase.google.com/project/{p}/authentication/settings' }],
+  },
+  {
+    k: 'password', t: 'Política de contraseñas configurada',
+    por: 'Obliga a que las contraseñas sean robustas. La app ya pide 8 caracteres como mínimo, pero así lo exige también el servidor.',
+    pasos: [
+      'Firebase → Authentication → pestaña «Configuración» → «Política de contraseñas».',
+      'Activa: longitud mínima 8 (mejor 10), mayúsculas, minúsculas y números.',
+      'Modo de aplicación: «Requerir». Deja SIN marcar «forzar el cambio al iniciar sesión» para no bloquear a los usuarios actuales de golpe; las contraseñas nuevas ya cumplirán la política.',
+      'Guarda.',
+    ],
+    ver: 'La política activa en modo «Requerir» con los requisitos elegidos.',
+    mal: 'Si un usuario no consigue cambiar su contraseña, es que no cumple la política: debe incluir mayúsculas, minúsculas y números.',
+    links: [{ t: 'Authentication → Configuración', url: 'https://console.firebase.google.com/project/{p}/authentication/settings' }],
+  },
+  {
+    k: 'reglas', t: 'Reglas de seguridad publicadas y al día',
+    por: 'Las reglas son la seguridad real: deciden en el servidor quién puede leer y escribir cada dato. Deben coincidir con las del archivo firestore.rules de la app.',
+    pasos: [
+      'Firebase → Firestore Database → pestaña «Reglas».',
+      'Comprueba la fecha de la última publicación (historial a la izquierda) y que el texto empieza por «SGI EDAR · Reglas de seguridad de Cloud Firestore».',
+      'Si has recibido un archivo firestore.rules nuevo con una actualización, pega su contenido aquí y pulsa «Publicar».',
+      'Vuelve a esta página y pulsa «Ejecutar comprobación»: las pruebas sin usuario deben salir todas en verde.',
+    ],
+    ver: 'Las reglas de la app publicadas, y la comprobación automática sin fallos en «Acceso desde fuera».',
+    mal: 'Si alguna prueba de «Acceso desde fuera» sale en rojo, publica de nuevo firestore.rules. Nunca publiques reglas tipo «allow read, write: if true» (dejan la base de datos abierta).',
+    links: [{ t: 'Firestore → Reglas', url: 'https://console.firebase.google.com/project/{p}/firestore/rules' }],
+  },
+  {
+    k: 'copias', t: 'Copias de seguridad programadas',
+    por: 'Protegen frente a un borrado accidental o un error grave. Google no pierde datos por fallos propios, pero no puede deshacer un borrado hecho por un usuario.',
+    pasos: [
+      'Necesita el plan Blaze (pago por uso) en Firebase. Con el volumen de una planta el coste es de céntimos al mes.',
+      'Google Cloud → Firestore → «Bases de datos». En la fila «(default)», columna «Copias de seguridad programadas», pulsa «Editar configuración».',
+      'Activa la copia diaria con una retención de 7 días o más (máximo 14 semanas). Opcional: activa también la «recuperación a un momento dado» (PITR), que permite volver a cualquier minuto de los últimos 7 días.',
+      'Guarda. Al día siguiente verás la primera copia en la lista.',
+    ],
+    ver: 'Una programación diaria activa y, a partir del día siguiente, copias en la lista con su fecha.',
+    mal: 'Si no quieres pasar al plan Blaze, como alternativa exporta los datos a Excel desde cada módulo de forma periódica (p. ej. mensualmente).',
+    links: [{ t: 'Bases de datos (Google Cloud)', url: 'https://console.cloud.google.com/firestore/databases?project={p}' }, { t: 'Plan de Firebase', url: 'https://console.firebase.google.com/project/{p}/usage/details' }],
+  },
+  {
+    k: 'consola', t: 'Acceso a la consola de Firebase controlado',
+    por: 'Quien entra en la consola puede ver y modificar todos los datos saltándose la app. Debe estar limitado a quien lo necesita.',
+    pasos: [
+      'Firebase → engranaje → «Usuarios y permisos».',
+      'Revisa la lista: solo deben aparecer las personas que administran la app (idealmente 2: titular y respaldo). Quita a quien ya no lo necesite.',
+      'Cada una de esas personas debe tener activada la verificación en dos pasos en su cuenta de Google (myaccount.google.com → Seguridad).',
+    ],
+    ver: 'Una lista corta de personas conocidas, todas con verificación en dos pasos.',
+    mal: 'Elimina los accesos que sobren. Si alguien sale de la empresa, quítale el acceso a la consola el mismo día y desactiva su usuario en la app.',
+    links: [{ t: 'Usuarios y permisos', url: 'https://console.firebase.google.com/project/{p}/settings/iam' }, { t: 'Seguridad de tu cuenta de Google', url: 'https://myaccount.google.com/security' }],
+  },
+  {
+    k: 'github', t: 'Repositorio de GitHub protegido',
+    por: 'Desde GitHub se publica la app: quien controle el repositorio podría publicar una versión modificada.',
+    pasos: [
+      'En GitHub → tu foto → «Settings» → «Password and authentication»: activa la verificación en dos pasos (2FA).',
+      'En el repositorio → «Settings» → «Secrets and variables» → «Actions»: deben estar los 6 secretos VITE_FIREBASE_…',
+      'En el repositorio, en la lista de archivos, comprueba que NO aparece ningún archivo .env (debe estar solo en tu ordenador).',
+      'En el repositorio → «Settings» → «Collaborators»: solo las personas necesarias.',
+    ],
+    ver: '2FA activado, los secretos en su sitio, ningún .env en el repositorio y solo colaboradores conocidos.',
+    mal: 'Si alguna vez se subió un .env por error, bórralo y cambia las claves (en Firebase → Configuración del proyecto puedes regenerar la configuración web) y actualiza los secretos.',
+    links: [{ t: 'Seguridad de tu cuenta de GitHub', url: 'https://github.com/settings/security' }, { t: 'Secretos del repositorio', url: 'https://github.com/{repo}/settings/secrets/actions' }],
+  },
+  {
+    k: 'appcheck', t: 'App Check (opcional, avanzado)',
+    por: 'Comprueba que las peticiones vienen de tu web y no de un programa externo, aunque alguien copie la configuración. Es una capa extra: las reglas ya protegen los datos.',
+    pasos: [
+      'IMPORTANTE: la app todavía no lleva App Check integrado. Si en la consola lo pones en «Aplicar» (enforce), la app dejará de funcionar.',
+      'Si quieres activarlo, pídelo primero como mejora de la app: se registra la web con reCAPTCHA Enterprise, se añade la clave a la app y se publica.',
+      'Después, en Firebase → App Check, déjalo unos días en modo «supervisar» (sin aplicar) para ver que todas las peticiones salen como verificadas, y solo entonces pulsa «Aplicar» en Firestore y Authentication.',
+    ],
+    ver: 'Mientras no se integre en la app: NO aplicado. Puedes marcar esta casilla como revisada sabiendo que está pendiente como mejora.',
+    mal: 'Si alguien lo aplicó por error y la app da errores de permisos, vuelve a App Check y quita «Aplicar».',
+    links: [{ t: 'App Check', url: 'https://console.firebase.google.com/project/{p}/appcheck' }],
+  },
+];
+
+/** Enlace con los datos del proyecto ({p} y {repo}); null si falta algún dato. */
+export function enlace(url) {
+  const p = firebaseConfig?.projectId;
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  const repo = m ? `${m[1]}/${location.pathname.split('/').filter(Boolean)[0] || ''}` : null;
+  if (url.includes('{p}') && !p) return null;
+  if (url.includes('{repo}') && !repo) return url.includes('/settings/secrets') ? 'https://github.com/' : null;
+  return url.replaceAll('{p}', p || '').replaceAll('{repo}', repo || '');
+}
+
+/** Sustituye los ejemplos de los pasos por el dominio y el proyecto reales (si se conocen). */
+export function personalizar(txt) {
+  let t = txt;
+  if (/\.github\.io$/.test(location.hostname)) t = t.replaceAll('usuario.github.io', location.hostname);
+  if (firebaseConfig?.projectId) t = t.replaceAll('TU-PROYECTO', firebaseConfig.projectId);
+  return t;
+}
+
+/** Guía para interpretar la comprobación automática. */
+export const GUIA = [
+  { t: '¿Cuándo ejecutarla?', d: 'Al menos una vez al mes, siempre después de publicar unas reglas nuevas o una actualización de la app, y antes de una auditoría o presentación (para adjuntar el informe con la fecha del día).' },
+  { t: '¿Es seguro pulsarla?', d: 'Sí. Las pruebas intentan leer y escribir, pero si el sistema está bien protegido el servidor rechaza todo y no se modifica ningún dato. Solo se guarda el resultado de la comprobación.' },
+  { t: 'Verde · Correcto', d: 'El control funciona como debe. No hay que hacer nada.' },
+  { t: 'Ámbar · Revisar', d: 'No es un fallo de seguridad, sino algo mejorable o que no se pudo comprobar (por ejemplo, estar en el ordenador local en vez de en la web publicada, o una cuenta sin usar). Lee el texto: indica qué hacer.' },
+  { t: 'Rojo · Fallo', d: 'Un control no funciona. Si es en «Acceso desde fuera» o «Límites aunque se tenga usuario», las reglas publicadas en Firebase no son las correctas: publica de nuevo firestore.rules (punto «Reglas» de la lista de abajo) y vuelve a comprobar.' },
+  { t: 'Para la presentación', d: 'Ejecuta la comprobación, revisa la lista de la consola, y pulsa «Informe PDF». El informe lleva fecha, quién lo ejecutó y espacio para firmar.' },
 ];
 
 const DIA = 864e5;

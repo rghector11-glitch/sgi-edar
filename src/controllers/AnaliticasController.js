@@ -7,6 +7,7 @@ import { PARAMETROS_EXTRA } from '../config/app.config.js';
 import { editarAnalitica } from './shared/analiticaForm.js';
 import { num, fechaHora, escapeHtml as e } from '../utils/format.js';
 import { estadoTag } from '../ui/partials.js';
+import { imprimirInformeCalidad } from '../ui/informeCalidad.js';
 
 export class AnaliticasController extends Controller {
   async mount(container) {
@@ -28,6 +29,7 @@ export class AnaliticasController extends Controller {
       borrar: (id) => this.borrar(id),
       ver: (id) => this.ver(id),
       csv: () => this.exportar(),
+      informe: () => this.informe(),
     });
     this.view.render({ plantas, planta: this.planta.id, dias: this.dias, puedeCrear: this.can('analiticas.crear') });
 
@@ -68,6 +70,15 @@ export class AnaliticasController extends Controller {
         // El operador solo corrige lo suyo y mientras no esté validado
         editar: (a) => this.can('analiticas.validar') || (this.can('analiticas.crear') && !a.validado && a.creadoPor?.uid === s.uid),
       },
+    });
+  }
+
+  /** Informe PDF del periodo y la línea seleccionados. */
+  informe() {
+    if (!this.model.items.length) return this.ctx.toast.warn('No hay analíticas en el periodo seleccionado.');
+    imprimirInformeCalidad({
+      instalacion: this.session.config?.nombre, planta: this.planta.nombre, params: this.params,
+      limites: ConfigModel.limites(this.session.config), items: this.model.items, dias: this.dias, autor: this.session.nombre,
     });
   }
 

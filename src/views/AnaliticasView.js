@@ -18,6 +18,7 @@ export class AnaliticasView extends View {
           ${raw(plantas.length > 1 ? `<select class="select" data-planta aria-label="Línea">${plantas.map((p) => `<option value="${e(p.id)}" ${p.id === planta ? 'selected' : ''}>${e(p.nombre)}</option>`).join('')}</select>` : '')}
           <div class="seg">${raw([30, 90, 365].map((d) => `<button data-dias="${d}" class="${d === dias ? 'on' : ''}">${d === 365 ? '1 año' : d + ' d'}</button>`).join(''))}</div>
           <button class="btn btn-ghost" data-act="csv">${raw(icon('download', 16))} CSV</button>
+          <button class="btn btn-ghost" data-act="informe">${raw(icon('doc', 16))} Informe PDF</button>
           ${raw(puedeCrear ? `<button class="btn btn-primary" data-act="nueva">${icon('plus', 16)} Nueva analítica</button>` : '')}
         </div>
       </div>
@@ -44,6 +45,7 @@ export class AnaliticasView extends View {
     this.on('click', '[data-filtro]', (ev, b) => { this.$$('[data-filtro]').forEach((x) => x.classList.toggle('on', x === b)); this.fire('filtro', b.dataset.filtro); });
     this.on('click', '[data-act="nueva"]', () => this.fire('nueva'));
     this.on('click', '[data-act="csv"]', () => this.fire('csv'));
+    this.on('click', '[data-act="informe"]', () => this.fire('informe'));
     this.on('click', '[data-row-act]', (ev, b) => { ev.stopPropagation(); this.fire(b.dataset.rowAct, b.closest('tr').dataset.id); });
     this.on('click', 'tr[data-id]', (ev, tr) => this.fire('ver', tr.dataset.id));
   }

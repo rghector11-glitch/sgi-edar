@@ -105,7 +105,7 @@ export class SeguridadController extends Controller {
     <p class="medida"><b>Cierre de sesión configurado</b>${this.inactividad ? `Tras ${this.inactividad} minutos sin actividad.` : 'Desactivado.'}</p>
 
     <h2>3. Comprobaciones en la consola de Firebase</h2>
-    <table><tr><th>Comprobación</th><th style="width:170px">Revisión</th></tr>${ck.map((i) => `<tr><td><b>${e(i.t)}</b><br><span style="color:#46566b">${e(i.d)}</span></td><td>${i.st?.ok ? `<b style="color:#23955a">Revisado</b><br>${e(i.st.por || '')}<br>${fecha(i.st.en)}` : '<b style="color:#c77700">Pendiente</b>'}</td></tr>`).join('')}</table>
+    <table><tr><th>Comprobación</th><th style="width:170px">Revisión</th></tr>${ck.map((i) => `<tr><td><b>${e(i.t)}</b><br><span style="color:#46566b">${e(i.ver)}</span></td><td>${i.st?.ok ? `<b style="color:#23955a">Revisado</b><br>${e(i.st.por || '')}<br>${fecha(i.st.en)}` : '<b style="color:#c77700">Pendiente</b>'}</td></tr>`).join('')}</table>
 
     <h2>4. Permisos por rol</h2>
     <table><tr><th>Módulo</th><th>Acción</th>${roles.map((x) => `<th class="c">${e(x.nombre)}</th>`).join('')}</tr>

@@ -1,6 +1,7 @@
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml as e } from '../utils/format.js';
+import { GUIA, enlace, personalizar } from '../models/SeguridadModel.js';
 
 /** Medidas de seguridad explicadas para personas no técnicas (también van en el informe). */
 export const MEDIDAS = [
@@ -58,6 +59,11 @@ export class SeguridadView extends View {
       ${raw(demo ? `<div class="alerta info"><div><b>Modo demostración.</b> No hay servidor real: las pruebas contra el servidor se muestran simuladas. Con Firebase real se ejecutan de verdad.</div></div>` : '')}
       <div data-resultado></div>
 
+      <details class="card sg-guia">
+        <summary>${raw(icon('doc', 16))} <b>Guía: cómo usar esta página y cómo leer los resultados</b>${raw(icon('chevron', 16))}</summary>
+        <div class="card-b"><div class="sg-guia-g">${raw(GUIA.map((g) => `<div><b>${e(g.t)}</b><p>${e(g.d)}</p></div>`).join(''))}</div></div>
+      </details>
+
       <section class="card">
         <div class="card-h"><div><h3>Medidas de seguridad</h3><p>Cómo se protegen los datos, explicado sin tecnicismos</p></div></div>
         <div class="card-b"><div class="sg-medidas">${raw(MEDIDAS.map((m) => `<div class="sg-medida"><div class="ico">${icon(m.ico, 18)}</div><div><b>${e(m.t)}</b><p>${e(m.d)}</p></div></div>`).join(''))}</div></div>
@@ -74,10 +80,18 @@ export class SeguridadView extends View {
           </div>
         </section>
         <section class="card">
-          <div class="card-h"><div><h3>Comprobaciones en la consola de Firebase</h3><p data-ck-sub>Lo que no se puede ver desde la app · márcalo al revisarlo</p></div></div>
-          <div class="card-b"><div class="sg-ck" data-ck></div></div>
+          <div class="card-h"><div><h3>Cómo se revisa la consola</h3><p>Lo que la app no puede ver por sí misma</p></div></div>
+          <div class="card-b sm">
+            <p>Hay 9 ajustes que se revisan en la consola de Firebase, Google Cloud y GitHub. Abajo tienes cada uno con su guía paso a paso y botones que abren directamente la página de tu proyecto.</p>
+            <p class="muted" style="margin-top:8px">Necesitas entrar con la cuenta de Google que creó el proyecto de Firebase (o una con permiso de propietario). Revísalos una vez y, después, cada 6 meses o cuando cambie algo.</p>
+          </div>
         </section>
       </div>
+
+      <section class="card">
+        <div class="card-h"><div><h3>Comprobaciones en la consola de Firebase</h3><p data-ck-sub>Márcalas al revisarlas</p></div></div>
+        <div class="card-b"><div class="sg-ck" data-ck></div></div>
+      </section>
 
       <section class="card">
         <div class="card-h"><div><h3>Permisos por rol</h3><p>Generada a partir de los permisos reales del programa · el servidor aplica las mismas reglas</p></div></div>
@@ -104,11 +118,22 @@ export class SeguridadView extends View {
   renderChecklist({ items, estado, actualizadoPor, actualizadoEn }) {
     const hechos = items.filter((i) => estado[i.k]?.ok).length;
     this.$('[data-ck-sub]').textContent = `${hechos} de ${items.length} revisadas${actualizadoPor ? ` · última revisión: ${actualizadoPor.nombre}, ${fecha(actualizadoEn)}` : ''}`;
-    this.$('[data-ck]').innerHTML = items.map((i) => `
-      <label class="sg-ck-i ${estado[i.k]?.ok ? 'on' : ''}">
-        <input type="checkbox" data-ck-item="${e(i.k)}" ${estado[i.k]?.ok ? 'checked' : ''}>
-        <div><b>${e(i.t)}</b><p>${e(i.d)}</p>${estado[i.k]?.ok ? `<small>Revisado por ${e(estado[i.k].por || '')} · ${fecha(estado[i.k].en)}</small>` : ''}</div>
-      </label>`).join('');
+    const abiertos = new Set(this.$$('[data-ck-guia][open]').map((d) => d.dataset.ckGuia));
+    this.$('[data-ck]').innerHTML = items.map((i, n) => {
+      const links = (i.links || []).map((l) => ({ ...l, url: enlace(l.url) })).filter((l) => l.url);
+      return `
+      <div class="sg-ck-i ${estado[i.k]?.ok ? 'on' : ''}">
+        <label class="sg-ck-h"><input type="checkbox" data-ck-item="${e(i.k)}" ${estado[i.k]?.ok ? 'checked' : ''}>
+          <div><b>${n + 1}. ${e(i.t)}</b><p>${e(i.por)}</p>${estado[i.k]?.ok ? `<small>Revisado por ${e(estado[i.k].por || '')} · ${fecha(estado[i.k].en)}</small>` : ''}</div></label>
+        <details class="sg-ck-g" data-ck-guia="${e(i.k)}" ${abiertos.has(i.k) ? 'open' : ''}>
+          <summary>${icon('chevron', 14)} Cómo se comprueba</summary>
+          <ol>${i.pasos.map((p) => `<li>${e(personalizar(p))}</li>`).join('')}</ol>
+          <div class="sg-ck-r ok"><b>Qué debes ver</b><p>${e(personalizar(i.ver))}</p></div>
+          <div class="sg-ck-r warn"><b>Si no está bien</b><p>${e(i.mal)}</p></div>
+          ${links.length ? `<div class="sg-ck-l">${links.map((l) => `<a class="btn btn-ghost btn-sm" href="${e(l.url)}" target="_blank" rel="noopener noreferrer">${icon('chevron', 13)} ${e(l.t)}</a>`).join('')}</div>` : ''}
+        </details>
+      </div>`;
+    }).join('');
   }
 
   progreso(txt) {
