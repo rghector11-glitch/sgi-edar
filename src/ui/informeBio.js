@@ -1,4 +1,4 @@
-import { FIELDS, LBL, IDX_DESC } from '../models/bio/filamentos.js';
+import { IDX_DESC, ORG, CAUSES, PROBLEMAS } from '../models/bio/filamentos.js';
 import { MF_GROUPS, MF, AB_LBL, diagnosticoMicrofauna, mensajes } from '../models/bio/microfauna.js';
 import { MA_SECS, ivfDesdeV30, factorDilucion } from '../models/bio/macroscopia.js';
 import { escapeHtml as e, fechaCorta } from '../utils/format.js';
@@ -35,21 +35,18 @@ function informeHtml(r, fotos, { instalacion, appName }) {
   const cls = (i) => (i <= 1 ? 'ok' : i <= 3 ? 'warn' : 'bad');
   const n1 = (v, d = 0) => (v == null || v === '' ? '—' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: d }));
 
-  const vS = (f, k) => {
-    const v = f.obs?.[k];
-    if (v == null || v === '') return '—';
-    if (k === 'd' || k === 'l') return String(v).replace('.', ',');
-    if (k === 'cs') return v[0] != null || v[1] != null ? `${v[0] ?? '–'} × ${v[1] ?? '–'}` : '—';
-    return LBL[k]?.[v] || v;
-  };
-
-  const filTab = fil.length ? `<h2>Identificación de filamentosos</h2>
-    <table><thead><tr><th>Parámetro</th>${fil.map((f) => `<th>Filamento ${f.n}</th>`).join('')}</tr></thead><tbody>
-    ${FIELDS.filter((F) => !F.multi).map((F) => `<tr><td class="l">${F.lab}</td>${fil.map((f) => `<td>${e(vS(f, F.k))}</td>`).join('')}</tr>`).join('')}
-    <tr><td class="l">Otras características</td>${fil.map((f) => `<td>${e((f.obs?.ot || []).map((x) => LBL.ot[x]).join(', ') || '—')}</td>`).join('')}</tr>
-    <tr class="hl"><td class="l"><b>Identificación</b></td>${fil.map((f) => `<td><b><i>${e(f.nombre || '—')}</i></b>${f.confianza != null && !f.manual ? `<br><small>coincidencia ${Math.round(f.confianza)} %</small>` : f.manual ? '<br><small>asignada por el analista</small>' : ''}</td>`).join('')}</tr>
-    <tr><td class="l">Abundancia (0–5)</td>${fil.map((f) => `<td>${f.abundancia ?? '—'}</td>`).join('')}</tr>
-    <tr><td class="l">Causas asociadas</td>${fil.map((f) => `<td>${e((f.causas || []).join(', ') || '—')}</td>`).join('')}</tr></tbody></table>
+  // Filamentosas: solo identificación y bioindicación (sin la descripción morfológica)
+  const OB = Object.fromEntries(ORG.map((o) => [o.id, o]));
+  const AB = IDX_DESC; // misma escala 0–5 que en pantalla
+  const filId = fil.filter((f) => f.nombre);
+  const filTab = filId.length ? `<h2>Bacterias filamentosas · bioindicación</h2>
+    <table><thead><tr><th style="width:24%">Organismo</th><th style="width:12%">Abundancia</th><th>Qué indica (causas probables)</th><th style="width:16%">Problemas que produce</th><th style="width:11%">IVF típico</th></tr></thead><tbody>
+    ${filId.map((f) => { const o = OB[f.identificacion] || {}; const causasF = f.causas?.length ? f.causas : (o.c || []).map((x) => CAUSES[x]); return `<tr>
+      <td><b><i>${e(f.nombre)}</i></b>${o.a ? `<br><small>${e(o.a)}</small>` : ''}${f.manual ? '<br><small>asignada por el analista</small>' : f.confianza != null ? `<br><small>coincidencia ${Math.round(f.confianza)} %</small>` : ''}</td>
+      <td>${f.abundancia == null ? '—' : `${f.abundancia} · ${AB[f.abundancia] || ''}`}</td>
+      <td>${e(causasF.join(', ') || 'Sin causa operacional asociada')}</td>
+      <td>${e((o.p || []).map((x) => PROBLEMAS[x]).join(', ') || '—')}</td>
+      <td>${e(o.ivf || '—')}</td></tr>`; }).join('')}</tbody></table>
     ${causas.length ? `<div class="box warn"><b>Causas probables de proliferación:</b> ${e(causas.join(', '))}.</div>` : ''}` : '';
 
   // Macroscopía
@@ -74,8 +71,8 @@ function informeHtml(r, fotos, { instalacion, appName }) {
     const LV = { g: 'ok', a: 'warn', r: 'bad', i: 'info' };
     micro = `<h2>Protozoos y metazoos (bioindicación)</h2>
       <p class="resumen">${d?.cal ? `<span class="badge ${LV[d.calLvl]}">Calidad estimada: ${e(d.cal)}</span>` : ''} Taxones de ciliados: <b>${d ? d.riq : '—'}</b>${d?.indml != null ? ` · Ciliados: <b>${d.indml.toLocaleString('es-ES')} ind/ml</b>` : ''}</p>
-      <table><thead><tr><th style="width:26%">Grupo</th><th>Organismos observados (+ escaso · ++ frecuente · +++ abundante · D dominante)</th></tr></thead><tbody>
-      ${MF_GROUPS.map((G) => { const t = MF.filter((x) => x.g === G.id && mf.items[x.id] > 0); return t.length ? `<tr><td class="l">${G.n}</td><td>${t.map((x) => `${e(x.n)} <b>${AB_LBL[mf.items[x.id]]}</b>`).join(' · ')}</td></tr>` : ''; }).join('')}</tbody></table>
+      <table><thead><tr><th style="width:20%">Grupo</th><th style="width:34%">Organismos observados<br><small>+ escaso · ++ frecuente · +++ abundante · D dominante</small></th><th>Qué indica</th></tr></thead><tbody>
+      ${MF_GROUPS.map((G) => { const t = MF.filter((x) => x.g === G.id && mf.items[x.id] > 0); return t.length ? `<tr><td class="l">${G.n}</td><td>${t.map((x) => `${e(x.n)} <b>${AB_LBL[mf.items[x.id]]}</b>`).join(' · ')}</td><td>${e(G.bio || '')}</td></tr>` : ''; }).join('')}</tbody></table>
       ${d ? mensajes(d).map(([l, t]) => `<div class="box ${LV[l]}">${e(t)}</div>`).join('') : ''}`;
   }
 
@@ -96,7 +93,8 @@ function informeHtml(r, fotos, { instalacion, appName }) {
     #print-area table{width:100%;border-collapse:collapse;margin:4px 0 8px;break-inside:auto}
     #print-area th,#print-area td{border:1px solid #d4dce6;padding:3px 6px;font-size:8.8pt;text-align:left;vertical-align:top}
     #print-area th{background:#f4f6f9;font-weight:700}
-    #print-area td.l{background:#f8fafc;color:#46566b;width:30%}
+    #print-area td.l{background:#f8fafc;color:#46566b}
+    #print-area small{color:#7b889a;font-size:7.8pt;font-weight:400}
     #print-area tr.hl td{background:#ecfaf7}
     #print-area .badge{display:inline-block;padding:3px 10px;border-radius:99px;font-weight:700;font-size:9pt}
     #print-area .badge.big{font-size:12pt;padding:5px 14px}
