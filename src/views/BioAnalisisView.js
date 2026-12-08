@@ -35,7 +35,7 @@ export class BioAnalisisView extends View {
             <label class="field"><span>Hora</span><input type="time" data-cab="hora" value="${c.hora}"></label>
             <label class="field"><span>Punto de muestreo</span><select data-cab="punto">${raw(ptos.map((p) => `<option ${p === c.punto ? 'selected' : ''}>${e(p)}</option>`).join(''))}</select></label>
             <label class="field"><span>Analista</span><input data-cab="analista" value="${c.analista}"></label>
-            ${raw([['ivf', 'IVF', 'ml/g', '1'], ['sst', 'SST reactor', 'mg/l', '10'], ['edad', 'Edad de fango', 'd', '0.5'], ['fm', 'F/M', 'kg/kg·d', '0.01'], ['od', 'OD', 'mg/l', '0.1'], ['temp', 'Tª afluente', '°C', '0.5']]
+            ${raw([['ivf', 'IVF', 'ml/g', '1'], ['sst', 'SS reactor', 'mg/l', '10'], ['edad', 'Edad de fango', 'd', '0.5'], ['fm', 'F/M', 'kg/kg·d', '0.01'], ['od', 'OD', 'mg/l', '0.1'], ['temp', 'Tª afluente', '°C', '0.5']]
               .map(([k, l, u, st]) => `<label class="field"><span>${l}</span><div class="input-wrap"><input type="number" inputmode="decimal" step="${st}" data-cab="${k}" value="${c[k] ?? ''}"><em class="unit">${u}</em></div></label>`).join(''))}
           </div>
           <div class="grid g-2" style="margin-top:16px;gap:16px">
@@ -213,8 +213,8 @@ export class BioAnalisisView extends View {
     const box = this.$('[data-macalc]');
     if (!box) return;
     const ivf = ivfDesdeV30(s.macro, s.cab.sst);
-    if (ivf != null) box.innerHTML = `<div class="alerta info">${icon('gauge', 16)}<div>IVF calculado con la V30 y los SST de la cabecera${factorDilucion(s.macro.dil) > 1 ? ` (dilución ${e(s.macro.dil)})` : ''}: <b>${ivf} ml/g</b> <button type="button" class="btn btn-ghost btn-sm" data-act="usarIvf" style="margin-left:6px">Usar como IVF</button></div></div>`;
-    else if (s.macro.v30 != null && s.macro.v30 !== '') box.innerHTML = '<span class="nota-mini">Introduce los SST del reactor en la cabecera para calcular el IVF a partir de la V30.</span>';
+    if (ivf != null) box.innerHTML = `<div class="alerta info">${icon('gauge', 16)}<div>IVF calculado con la V30 y los SS reactor de la cabecera${factorDilucion(s.macro.dil) > 1 ? ` (dilución ${e(s.macro.dil)})` : ''}: <b>${ivf} ml/g</b> <button type="button" class="btn btn-ghost btn-sm" data-act="usarIvf" style="margin-left:6px">Usar como IVF</button></div></div>`;
+    else if (s.macro.v30 != null && s.macro.v30 !== '') box.innerHTML = '<span class="nota-mini">Introduce los SS reactor en la cabecera para calcular el IVF a partir de la V30.</span>';
     else box.innerHTML = '';
   }
 

@@ -60,7 +60,7 @@ export class BioHistorialController extends Controller {
     if (!R.length) return this.ctx.toast.warn('No hay registros.');
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const nf = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : v);
-    const cab = ['Fecha', 'Hora', 'Punto', 'Analista', 'Indice', 'IVF', 'SST', 'Edad_d', 'FM', 'OD', 'Temp', 'Floculo', 'Gram', 'Neisser', 'Filamentos', 'Abundancias', 'Causas', 'Microfauna', 'Calidad_microfauna', 'Ciliados_ind_ml', 'V5_ml', 'V30_ml', 'pH', 'Conductividad_uS_cm', 'Velocidad_sedimentacion', 'Espumas_reactores', 'Observaciones'];
+    const cab = ['Fecha', 'Hora', 'Punto', 'Analista', 'Indice', 'IVF', 'SS_reactor', 'Edad_d', 'FM', 'OD', 'Temp', 'Floculo', 'Gram', 'Neisser', 'Filamentos', 'Abundancias', 'Causas', 'Microfauna', 'Calidad_microfauna', 'Ciliados_ind_ml', 'V5_ml', 'V30_ml', 'pH', 'Conductividad_uS_cm', 'Velocidad_sedimentacion', 'Espumas_reactores', 'Observaciones'];
     const filas = R.map((r) => {
       const m = r.macro?.f || {};
       return [r.fecha, r.hora, r.punto, r.analista?.nombre, r.indice, r.ivf, r.sst, r.edad, r.fm, r.od, r.temp, r.floculo, r.gram, r.neisser,

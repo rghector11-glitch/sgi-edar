@@ -76,7 +76,7 @@ export class BioHistorialView extends View {
             ${puede.editar(r) ? `<button class="btn btn-ghost btn-sm" data-reg="abrir">${icon('edit', 14)} Abrir</button>` : ''}
             ${puede.borrar ? `<button class="icon-btn sm" data-reg="borrar" title="Eliminar">${icon('trash', 15)}</button>` : ''}
           </span></div>
-        <div class="st"><span>SST <b>${num(r.sst)}</b></span><span>Edad <b>${num(r.edad, 1)}</b> d</span><span>F/M <b>${num(r.fm, 2)}</b></span><span>OD <b>${num(r.od, 1)}</b></span><span>Flóculo <b>${e(r.floculo || '—')}</b></span><span>Analista <b>${e(r.analista?.nombre || r.operador || '—')}</b></span></div>
+        <div class="st"><span>SS reactor <b>${num(r.sst)}</b></span><span>Edad <b>${num(r.edad, 1)}</b> d</span><span>F/M <b>${num(r.fm, 2)}</b></span><span>OD <b>${num(r.od, 1)}</b></span><span>Flóculo <b>${e(r.floculo || '—')}</b></span><span>Analista <b>${e(r.analista?.nombre || r.operador || '—')}</b></span></div>
         <div class="chips">${(r.filamentos || []).filter((f) => f.nombre).map((f) => `<span class="chip"><i>${e(f.nombre)}</i>${f.abundancia != null ? ` · ${f.abundancia}` : ''}${f.confianza != null && !f.manual ? ` · ${Math.round(f.confianza)}%` : ''}</span>`).join('')}
           ${d ? `<span class="chip">${d.n} taxones microfauna${d.cal ? ` · ${e(d.cal.toLowerCase())}` : ''}</span>` : ''}
           ${nm ? `<span class="chip">Macroscopía · ${nm} datos${r.macro.f.v30 != null ? ` · V30 ${num(r.macro.f.v30)} ml` : ''}</span>` : ''}

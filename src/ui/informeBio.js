@@ -59,7 +59,7 @@ function informeHtml(r, fotos, { instalacion, appName }) {
   const fLm = fotos.lm || [], fEsp = fotos.esp || [];
   const r1 = filasMa(MA_SECS[0]), r2 = filasMa(MA_SECS[1]);
   const macro = kpis.length || ivfCalc != null || r1 || r2 || fLm.length || fEsp.length ? `<h2>Descripción macroscópica</h2>
-    ${kpis.length || ivfCalc != null ? `<div class="kpis">${kpis.map(([k, l, u]) => `<div><span>${l}</span><b>${n1(m[k], 2)}</b><em>${u}</em></div>`).join('')}${ivfCalc != null ? `<div><span>IVF (V30/SST)${factorDilucion(m.dil) > 1 ? ' · dil. ' + e(m.dil) : ''}</span><b>${ivfCalc}</b><em>ml/g</em></div>` : ''}</div>` : ''}
+    ${kpis.length || ivfCalc != null ? `<div class="kpis">${kpis.map(([k, l, u]) => `<div><span>${l}</span><b>${n1(m[k], 2)}</b><em>${u}</em></div>`).join('')}${ivfCalc != null ? `<div><span>IVF (V30/SS reactor)${factorDilucion(m.dil) > 1 ? ' · dil. ' + e(m.dil) : ''}</span><b>${ivfCalc}</b><em>ml/g</em></div>` : ''}</div>` : ''}
     ${r1 || fLm.length ? `<h3>Licor mezcla · ensayo de decantación (V30)</h3>${r1 ? `<table><tbody>${r1}</tbody></table>` : ''}${fLm.length ? `<div class="figs">${fLm.map((f) => fig(f.data, 'licor mezcla / V30')).join('')}</div>` : ''}` : ''}
     ${r2 || fEsp.length ? `<h3>Espumas en probeta y reactores</h3>${r2 ? `<table><tbody>${r2}</tbody></table>` : ''}${fEsp.length ? `<div class="figs">${fEsp.map((f) => fig(f.data, 'espumas / reactores')).join('')}</div>` : ''}` : ''}` : '';
 
@@ -118,7 +118,7 @@ function informeHtml(r, fotos, { instalacion, appName }) {
   <h2>Parámetros operacionales</h2>
   <table><thead><tr><th>Parámetro</th><th>Valor</th><th>Unidad</th><th>Parámetro</th><th>Valor</th><th>Unidad</th></tr></thead><tbody>
     <tr><td class="l">IVF</td><td class="${r.ivf > 200 ? 'bad' : r.ivf > 150 ? 'warn' : ''}">${n1(r.ivf)}</td><td>ml/g</td><td class="l">F/M</td><td>${n1(r.fm, 3)}</td><td>kgDBO/kgSS·d</td></tr>
-    <tr><td class="l">SST reactor</td><td>${n1(r.sst)}</td><td>mg/l</td><td class="l">OD reactor</td><td>${n1(r.od, 1)}</td><td>mg/l</td></tr>
+    <tr><td class="l">SS reactor</td><td>${n1(r.sst)}</td><td>mg/l</td><td class="l">OD reactor</td><td>${n1(r.od, 1)}</td><td>mg/l</td></tr>
     <tr><td class="l">Edad de fango</td><td>${n1(r.edad, 1)}</td><td>días</td><td class="l">Temperatura afluente</td><td>${n1(r.temp, 1)}</td><td>°C</td></tr>
     <tr><td class="l">Morfología del flóculo</td><td colspan="5">${e(r.floculo || '—')}</td></tr></tbody></table>
   ${r.ivf > 200 ? '<div class="box bad">IVF superior a 200 ml/g: bulking filamentoso probable.</div>' : r.ivf > 150 ? '<div class="box warn">IVF por encima de 150 ml/g. Vigilar la decantación.</div>' : ''}
