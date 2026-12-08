@@ -692,3 +692,18 @@ details.formulas[open] > summary { border-bottom: 1px solid var(--line); }
 .sg-ck-r.warn { border-left-color: var(--warn); background: var(--warn-bg); }
 .sg-ck-r b { font-size: 12px; } .sg-ck-r p { color: var(--ink-2); margin-top: 1px; }
 .sg-ck-l { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* Hoja de balanza */
+.bal-h { margin: 18px 0 8px; font-size: 14px; }
+.bal-h small { font-weight: 500; color: var(--mute); margin-left: 6px; }
+.bal-t td { vertical-align: middle; }
+.bal-t .input { height: 32px; min-width: 110px; }
+.bal-t tfoot td { background: var(--soft, rgba(0,0,0,.03)); }
+.bal-rep { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.bal-lect { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+.bal-lect label { display: flex; align-items: center; gap: 6px; }
+.bal-lect span { width: 20px; text-align: right; color: var(--mute); font-size: 12px; }
+.bal-lect .input { height: 32px; }
+.bal-stats { margin: 0; }
+.bal-dict { margin-top: 16px; }
+@media (max-width: 720px) { .bal-rep { grid-template-columns: 1fr; } }

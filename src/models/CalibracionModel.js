@@ -1,3 +1,4 @@
+import { cfgBalanza, evaluarBalanza, puntosDeBalanza } from './calibraciones/balanza.js';
 import { Model } from '../core/Model.js';
 import { ConfigModel } from './ConfigModel.js';
 import { UMBRALES_DEFECTO, umbralesDe, evaluar, sumarDias, estadoVenc, diasA } from './calibraciones/criterios.js';
@@ -96,6 +97,23 @@ export class CalibracionModel extends Model {
       instrumentoId: inst.id, tag: inst.tag, ambito: inst.ambito, unidad: inst.unidad || '',
       tipo, fecha, tecnico: tecnico || firma.nombre, puntos: ev.puntos, desvMaxPct: ev.desvMaxPct, resultado: ev.resultado,
       criterio: { ok: umb.ok, warn: umb.warn, propio: umb.propio },
+      ajuste: tipo === 'calibracion' ? (ajuste || '') : '', referencia: referencia || '', lote: lote || '', notas: notas || '',
+      creadoPor: firma, creadoEn: this.db.now(),
+    });
+  }
+
+  /** Guarda una hoja de balanza (indicación, excentricidad y repetibilidad). */
+  registrarBalanza(inst, { tipo, fecha, tecnico, condiciones, indicacion, excentricidad, repetibilidad, ajuste, referencia, lote, notas }, firma) {
+    const cfg = cfgBalanza(inst);
+    const ev = evaluarBalanza({ indicacion, excentricidad, repetibilidad }, cfg);
+    const puntos = puntosDeBalanza(ev);
+    const conPct = puntos.filter((p) => p.desvPct != null);
+    const peor = conPct.length ? conPct.reduce((a, b) => (Math.abs(b.desvPct) > Math.abs(a.desvPct) ? b : a)) : null;
+    return this.db.add('calibraciones', {
+      instrumentoId: inst.id, tag: inst.tag, ambito: inst.ambito, unidad: inst.unidad || 'g',
+      tipo, fecha, tecnico: tecnico || firma.nombre, puntos, desvMaxPct: peor ? peor.desvPct : null, resultado: ev.resultado,
+      criterio: { tipo: 'balanza', tolEmt: cfg.tolEmt, tolExc: cfg.tolExc, tolRep: cfg.tolRep, usp: cfg.usp },
+      balanza: { cfg, condiciones: condiciones || {}, ...ev },
       ajuste: tipo === 'calibracion' ? (ajuste || '') : '', referencia: referencia || '', lote: lote || '', notas: notas || '',
       creadoPor: firma, creadoEn: this.db.now(),
     });

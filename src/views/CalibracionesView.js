@@ -5,6 +5,7 @@ import { kpi, vacio, tag } from '../ui/partials.js';
 import { Chart } from '../ui/charts.js';
 import { escapeHtml as e, fechaCorta, num, isoDate } from '../utils/format.js';
 import { TIPOS_REGISTRO, RESULTADOS, magnitud } from '../models/calibraciones/criterios.js';
+import { cfgBalanza } from '../models/calibraciones/balanza.js';
 
 export const PESTANAS = [
   { k: 'resumen', t: 'Resumen', ico: 'panel' },
@@ -112,10 +113,10 @@ export class CalibracionesView extends View {
       ${items.map((r) => `<tr data-id="${e(r.id)}" data-ficha="${e(r.instrumentoId)}" class="click">
         <td class="nowrap">${fechaCorta(r.fecha)}</td>${sinTag ? '' : `<td><b class="mono">${e(r.tag)}</b></td>`}<td>${tagTipo(r.tipo)}</td>
         <td class="mono sm">${e(puntosTxt(r))} <span class="muted">${e(r.unidad || '')}</span></td>
-        <td class="num ${r.resultado ? 'c-' + r.resultado : ''}"><b>${pctTxt(r.desvMaxPct)}</b></td><td>${tagRes(r.resultado)}</td>
+        <td class="num ${r.resultado ? 'c-' + r.resultado : ''}"><b>${r.balanza ? (r.balanza.indicacion?.errMaxMg == null ? '—' : num(r.balanza.indicacion.errMaxMg, 2) + ' mg') : pctTxt(r.desvMaxPct)}</b></td><td>${tagRes(r.resultado)}</td>
         ${compacta ? '' : `<td class="sm">${e(r.ajuste || '')}${r.ajuste && r.referencia ? '<br>' : ''}<span class="muted">${e(r.referencia || '')}${r.lote ? ' · lote ' + e(r.lote) : ''}</span></td>`}
         <td class="sm">${e(r.tecnico || r.creadoPor?.nombre || '—')}</td>
-        <td class="r nowrap">${puedeBorrar ? `<button class="icon-btn sm" data-act="borrarRegistro" data-id="${e(r.id)}" title="Eliminar registro">${icon('trash', 15)}</button>` : ''}</td></tr>`).join('')}
+        <td class="r nowrap">${r.balanza ? `<button class="icon-btn sm" data-act="hojaBalanza" data-id="${e(r.id)}" title="Ver / imprimir hoja de balanza">${icon('doc', 15)}</button>` : ''}${puedeBorrar ? `<button class="icon-btn sm" data-act="borrarRegistro" data-id="${e(r.id)}" title="Eliminar registro">${icon('trash', 15)}</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>`;
   }
 
@@ -174,7 +175,9 @@ export class CalibracionesView extends View {
         ${kv('Descripción', e(inst.descripcion || '—'))}${kv('Ámbito', e(this.nombreAmbito(inst.ambito)))}
         ${kv('Magnitud', `${e(magnitud(inst.magnitud).t)} ${inst.unidad ? `(${e(inst.unidad)})` : ''}`)}${kv('Rango', e(inst.rango || '—'))}
         ${kv('Ubicación', e(inst.ubicacion || '—'))}${kv('Fabricante / modelo', e(inst.modelo || '—'))}
-        ${kv('Nº de serie', e(inst.nSerie || '—'))}${kv('Criterio', `Apto ≤ ${num(umb.ok, 2)} % · No apto &gt; ${num(umb.warn, 2)} % <span class="muted">(${umb.propio ? 'propio' : 'global'})</span>`)}
+        ${kv('Nº de serie', e(inst.nSerie || '—'))}${inst.magnitud === 'masa'
+          ? kv('Balanza', `Max ${num(cfgBalanza(inst).max, 4)} g · d = ${num(cfgBalanza(inst).d, 5)} g · pesas clase ${e(cfgBalanza(inst).clasePesas || '—')}`) + kv('Criterio', `EMT ± ${num(cfgBalanza(inst).tolEmt, 3)} mg · excentricidad ${num(cfgBalanza(inst).tolExc, 3)} mg · s ≤ ${num(cfgBalanza(inst).tolRep, 3)} mg`)
+          : kv('Criterio', `Apto ≤ ${num(umb.ok, 2)} % · No apto &gt; ${num(umb.warn, 2)} % <span class="muted">(${umb.propio ? 'propio' : 'global'})</span>`)}
         ${inst.notas ? kv('Notas', e(inst.notas)) : ''}
       </dl>
       ${regs.filter((r) => r.desvMaxPct != null).length > 1 ? '<div class="chart-box" style="height:200px"><canvas data-ficha-chart></canvas></div>' : ''}
@@ -189,9 +192,27 @@ export class CalibracionesView extends View {
       </div></div>`;
   }
 
+  /** Balanzas: error máximo de indicación (mg) frente a la tolerancia ± EMT. */
+  graficaBalanza(canvas, regs) {
+    const rs = [...regs].filter((r) => r.balanza?.indicacion?.errMaxMg != null).reverse();
+    const tol = rs.length ? rs[rs.length - 1].balanza.cfg?.tolEmt : null;
+    return new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: rs.map((r) => fechaCorta(r.fecha)),
+        datasets: [
+          { label: 'Error máx. (mg)', data: rs.map((r) => r.balanza.indicacion.errMaxMg), borderColor: marca(), pointBackgroundColor: rs.map((r) => (r.resultado === 'bad' ? '#d6363d' : '#0e9f8e')), pointRadius: 4, tension: 0.2 },
+          ...(tol != null ? [{ label: 'EMT', data: rs.map(() => tol), borderColor: 'rgba(214,54,61,.6)', borderDash: [5, 4], pointRadius: 0, borderWidth: 1 }] : []),
+        ],
+      },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { filter: (i) => i.datasetIndex === 0 } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: 'error máx. mg' } } } },
+    });
+  }
+
   /** Gráfica de deriva: desviación % de cada registro con las bandas del criterio. */
   graficaFicha(canvas, regs, umb) {
     if (!canvas) return null;
+    if (regs.some((r) => r.balanza)) return this.graficaBalanza(canvas, regs);
     const rs = [...regs].filter((r) => r.desvMaxPct != null).reverse();
     const banda = (v) => rs.map(() => v);
     return new Chart(canvas, {

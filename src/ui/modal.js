@@ -61,6 +61,13 @@ export function crearModal() {
       m.onClose = () => { if (!enviado) resolve(null); };
       const f = m.el.querySelector('form');
       const err = m.el.querySelector('.form-err');
+      // Campos condicionales: { cuando: ['magnitud', 'masa'] } solo se ven con ese valor
+      const condicionales = () => f.querySelectorAll('[data-cuando]').forEach((el) => {
+        const ctl = f.elements[el.dataset.cuando];
+        el.hidden = !ctl || String(ctl.value) !== el.dataset.cuandoV;
+      });
+      condicionales();
+      f.addEventListener('change', condicionales);
       const submit = async () => {
         const datos = leerForm(f, campos);
         const falta = campos.find((c) => c.required && (datos[c.name] === '' || datos[c.name] === null));
@@ -95,6 +102,13 @@ export function crearModal() {
 }
 
 function campoHtml(c, v) {
+  const html = campoHtmlBase(c, v);
+  if (!c.cuando) return html;
+  const [campo, valor] = c.cuando;
+  return html.replace(/^<(label|div)/, `<$1 data-cuando="${escapeHtml(campo)}" data-cuando-v="${escapeHtml(valor)}"`);
+}
+
+function campoHtmlBase(c, v) {
   if (c.type === 'section') return `<div class="form-sec full">${escapeHtml(c.label)}</div>`;
   const val = v ?? c.default ?? '';
   const id = 'f_' + c.name.replace(/\W/g, '_');

@@ -3,6 +3,7 @@ import { CalibracionesView, tagRes, puntosTxt, fmtV } from '../views/Calibracion
 import { CalibracionModel } from '../models/CalibracionModel.js';
 import { NoConformidadModel } from '../models/NoConformidadModel.js';
 import { MAGNITUDES, TIPOS_REGISTRO, RESULTADOS, magnitud, evaluar } from '../models/calibraciones/criterios.js';
+import { cfgBalanza, evaluarBalanza, POSICIONES, N_INDICACION, N_REPETIBILIDAD, BALANZA_DEF } from '../models/calibraciones/balanza.js';
 import { libroCalibraciones } from '../models/calibraciones/exportar.js';
 import { imprimirHtml } from '../ui/informeReactor.js';
 import { icon } from '../ui/icons.js';
@@ -33,6 +34,7 @@ export class CalibracionesController extends Controller {
       nuevoInstrumento: () => this.editarInstrumento(null),
       editarInstrumento: (id) => this.editarInstrumento(id),
       borrarRegistro: (id) => this.borrarRegistro(id),
+      hojaBalanza: (id) => this.hojaBalanza(id),
       editarUmbrales: () => this.editarUmbrales(),
       excel: () => this.excel(),
       importar: () => this.importar(),
@@ -101,7 +103,8 @@ export class CalibracionesController extends Controller {
     const amb = this.ambito || inst?.ambito || this.ambitos[0].id;
     const d = await this.ctx.modal.form({
       titulo: inst ? `Editar ${inst.tag}` : 'Nuevo instrumento', ancho: 640, textoEnviar: inst ? 'Guardar' : 'Dar de alta',
-      valores: inst ? { ...inst } : { ambito: amb, frecuencia: 30, magnitud: 'ph' },
+      valores: inst ? { ...inst, ...Object.fromEntries(Object.entries(cfgBalanza(inst)).map(([k, v]) => ['b_' + k, v])) }
+        : { ambito: amb, frecuencia: 30, magnitud: 'ph', ...Object.fromEntries(Object.entries(BALANZA_DEF).map(([k, v]) => ['b_' + k, v])) },
       campos: [
         { name: 'tag', label: 'TAG / código', required: true, placeholder: 'pH-101' },
         { name: 'magnitud', label: 'Magnitud', type: 'select', options: MAGNITUDES.map((x) => ({ value: x.k, label: x.t })) },
@@ -115,6 +118,17 @@ export class CalibracionesController extends Controller {
         { name: 'frecuencia', label: 'Frecuencia de revisión', type: 'number', required: true, min: 1, step: 1, unit: 'días' },
         { name: 'desvMax', label: 'Desviación máx. aceptable', type: 'number', min: 0, step: 0.1, unit: '%', help: 'Vacío = criterio global' },
         { name: 'notas', label: 'Notas', type: 'textarea', full: true, rows: 2 },
+        { type: 'section', label: 'Balanza: datos metrológicos', cuando: ['magnitud', 'masa'] },
+        { name: 'b_max', label: 'Alcance máximo (Max)', type: 'number', min: 0, step: 'any', unit: 'g', cuando: ['magnitud', 'masa'] },
+        { name: 'b_d', label: 'Resolución / división (d)', type: 'number', min: 0, step: 'any', unit: 'g', cuando: ['magnitud', 'masa'] },
+        { name: 'b_clasePesas', label: 'Clase de pesas patrón (OIML)', placeholder: 'E2', cuando: ['magnitud', 'masa'] },
+        { name: 'b_certPesas', label: 'Certificado pesas patrón n.º', cuando: ['magnitud', 'masa'] },
+        { name: 'b_fechaPesas', label: 'Fecha calibración de las pesas', type: 'date', cuando: ['magnitud', 'masa'] },
+        { type: 'section', label: 'Balanza: criterios de aceptación', cuando: ['magnitud', 'masa'] },
+        { name: 'b_tolEmt', label: 'Tolerancia error de indicación (± EMT)', type: 'number', min: 0, step: 'any', unit: 'mg', cuando: ['magnitud', 'masa'] },
+        { name: 'b_tolExc', label: 'Tolerancia excentricidad (máx. desv.)', type: 'number', min: 0, step: 'any', unit: 'mg', cuando: ['magnitud', 'masa'] },
+        { name: 'b_tolRep', label: 'Tolerancia repetibilidad (s máx.)', type: 'number', min: 0, step: 'any', unit: 'mg', cuando: ['magnitud', 'masa'] },
+        { name: 'b_usp', label: 'Criterio de carga mínima (USP)', type: 'number', min: 0, step: 'any', unit: '%', cuando: ['magnitud', 'masa'] },
       ],
       validar: (x) => {
         if (!(x.frecuencia > 0)) return 'La frecuencia debe ser mayor que 0.';
@@ -123,7 +137,9 @@ export class CalibracionesController extends Controller {
       },
     });
     if (!d) return;
-    const datos = { ...d, unidad: d.unidad || magnitud(d.magnitud).u, frecuencia: Math.round(d.frecuencia), desvMax: d.desvMax ?? null };
+    const datos = Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('b_')));
+    Object.assign(datos, { unidad: d.unidad || magnitud(d.magnitud).u, frecuencia: Math.round(d.frecuencia), desvMax: d.desvMax ?? null });
+    if (d.magnitud === 'masa') datos.balanza = Object.fromEntries(Object.keys(BALANZA_DEF).map((k) => [k, d['b_' + k] ?? BALANZA_DEF[k]]));
     await this.run(() => this.model.guardarInstrumento(datos, id, this.session.firma()), inst ? 'Instrumento actualizado.' : 'Instrumento dado de alta.');
   }
 
@@ -133,6 +149,7 @@ export class CalibracionesController extends Controller {
     const activos = this.model.lista(this.ambito).sort((a, b) => a.tag.localeCompare(b.tag));
     if (!activos.length) return this.ctx.toast.warn('No hay instrumentos dados de alta en este ámbito.');
     const pre = idPre ? this.model.instrumento(idPre) : null;
+    if (pre?.magnitud === 'masa') return this.registrarBalanza(pre.id);
     const optI = activos.map((i) => `<option value="${e(i.id)}" ${i.id === pre?.id ? 'selected' : ''}>${e(i.tag)} — ${e(i.descripcion || magnitud(i.magnitud).t)}</option>`).join('');
     const fila = () => `<tr><td><input class="input" data-p="patron" inputmode="decimal" placeholder="7,00"></td><td><input class="input" data-p="lectura" inputmode="decimal" placeholder="7,02"></td><td class="calc" data-calc>—</td><td><button type="button" class="icon-btn sm" data-quitar title="Quitar punto">${icon('x', 14)}</button></td></tr>`;
     const m = this.ctx.modal.open({
@@ -176,6 +193,7 @@ export class CalibracionesController extends Controller {
     };
     f.addEventListener('input', actualizar);
     f.addEventListener('change', actualizar);
+    f.instr.addEventListener('change', () => { const i = inst(); if (i?.magnitud === 'masa') { m.close(); this.registrarBalanza(i.id); } });
     f.querySelector('[data-add]').addEventListener('click', () => { tb.insertAdjacentHTML('beforeend', fila()); tb.lastElementChild.querySelector('input').focus(); });
     tb.addEventListener('click', (ev) => { const b = ev.target.closest('[data-quitar]'); if (b && tb.children.length > 1) { b.closest('tr').remove(); actualizar(); } });
     m.el.querySelector('[data-cancel]').addEventListener('click', () => m.close());
@@ -194,6 +212,188 @@ export class CalibracionesController extends Controller {
       const ev = evaluar(datos.puntos, this.model.umbralesDe(i));
       if (ev.resultado === 'bad') this.proponerNC(i, datos, ev);
     });
+  }
+
+  // ── Hoja de balanza (indicación + excentricidad + repetibilidad) ─────
+  registrarBalanza(id) {
+    const i = this.model.instrumento(id);
+    if (!i) return;
+    const cfg = cfgBalanza(i);
+    const previa = this.model.porInstrumento(id).find((r) => r.balanza);
+    const nomPrev = previa?.balanza?.indicacion?.filas?.map((f) => f.nominal) || [];
+    const pesaDef = previa?.balanza?.excentricidad?.pesa ?? (cfg.max ? Math.round(cfg.max / 2 / 10) * 10 || 1 : '');
+    const repDef = previa?.balanza?.repetibilidad?.pesa ?? pesaDef;
+    const inp = (attrs, val = '') => `<input class="input mono" inputmode="decimal" ${attrs} value="${e(val ?? '')}">`;
+    const vered = (v) => (v ? `<span class="tag ${v === 'APTO' ? 'ok' : 'bad'}">${v}</span>` : '<span class="muted">—</span>');
+    const m = this.ctx.modal.open({
+      titulo: `Hoja de balanza · ${i.tag}`, subtitulo: `${i.descripcion || 'Balanza'} · Max ${fmtV(cfg.max)} g · d = ${fmtV(cfg.d)} g`, ancho: 1000,
+      body: `<form class="bal" novalidate>
+        <div class="form-grid">
+          <label class="field"><span>Tipo</span><select name="tipo">${Object.entries(TIPOS_REGISTRO).map(([k, v]) => `<option value="${k}" ${k === 'verificacion' ? 'selected' : ''}>${v.texto}</option>`).join('')}</select></label>
+          <label class="field"><span>Fecha <i class="req">*</i></span><input type="date" name="fecha" value="${isoDate()}" max="${isoDate()}"></label>
+          <label class="field"><span>Realizado por</span><input name="tecnico" value="${e(this.session.nombre || '')}"></label>
+          <label class="field"><span>Temperatura ambiente</span><div class="input-wrap"><input name="temp" inputmode="decimal"><em class="unit">°C</em></div></label>
+          <label class="field"><span>Humedad relativa</span><div class="input-wrap"><input name="hr" inputmode="decimal"><em class="unit">%</em></div></label>
+          <label class="field"><span>Pesas patrón</span><input name="referencia" value="${e([cfg.clasePesas && 'Clase ' + cfg.clasePesas, cfg.certPesas && 'cert. ' + cfg.certPesas].filter(Boolean).join(' · '))}"></label>
+        </div>
+        <p class="muted sm" style="margin:6px 0 0">Tolerancias de esta balanza: EMT ± ${fmtV(cfg.tolEmt)} mg · excentricidad ${fmtV(cfg.tolExc)} mg · repetibilidad s ≤ ${fmtV(cfg.tolRep)} mg · carga mínima USP ${fmtV(cfg.usp)} %. Se cambian en «Editar» del instrumento.</p>
+
+        <h4 class="bal-h">A) Error de indicación y linealidad <small>barrido de pesas patrón</small></h4>
+        <div class="table-wrap"><table class="t bal-t"><thead><tr><th>N.º</th><th>Valor nominal pesa (g)</th><th>Lectura balanza (g)</th><th class="num">Error (g)</th><th class="num">Error (mg)</th><th>Veredicto</th></tr></thead><tbody>
+          ${Array.from({ length: N_INDICACION }, (_, k) => `<tr data-ind="${k}"><td>${k + 1}</td><td>${inp('data-nom', nomPrev[k])}</td><td>${inp('data-lec')}</td><td class="num mono" data-eg>—</td><td class="num mono" data-em>—</td><td data-v>—</td></tr>`).join('')}
+        </tbody><tfoot><tr><td colspan="4"><b>Resultado global · error de indicación</b></td><td class="num mono" data-ind-max>—</td><td data-ind-v>—</td></tr></tfoot></table></div>
+
+        <h4 class="bal-h">B) Excentricidad <small>pesa ≈ 1/3–1/2 del alcance; desviación frente al centro</small></h4>
+        <label class="field" style="max-width:260px"><span>Pesa de ensayo</span><div class="input-wrap">${inp('name="excPesa"', pesaDef)}<em class="unit">g</em></div></label>
+        <div class="table-wrap"><table class="t bal-t"><thead><tr><th>Posición</th><th>Lectura (g)</th><th class="num">Desv. vs centro (mg)</th><th>Veredicto</th></tr></thead><tbody>
+          ${POSICIONES.map((p) => `<tr data-pos="${p.k}"><td>${p.t}</td><td>${inp('data-lec')}</td><td class="num mono" data-dm>—</td><td data-v>—</td></tr>`).join('')}
+        </tbody><tfoot><tr><td colspan="2"><b>Resultado global · excentricidad</b></td><td class="num mono" data-exc-max>—</td><td data-exc-v>—</td></tr></tfoot></table></div>
+
+        <h4 class="bal-h">C) Repetibilidad <small>n pesadas de la misma pesa, sin retirar entre pesadas</small></h4>
+        <div class="bal-rep">
+          <div>
+            <label class="field"><span>Pesa de ensayo (nominal)</span><div class="input-wrap">${inp('name="repPesa"', repDef)}<em class="unit">g</em></div></label>
+            <div class="bal-lect">${Array.from({ length: N_REPETIBILIDAD }, (_, k) => `<label><span>${k + 1}</span>${inp('data-rep')}</label>`).join('')}</div>
+          </div>
+          <dl class="kv bal-stats" data-rep-stats></dl>
+        </div>
+
+        <div class="bal-dict" data-dict></div>
+        <div class="form-grid" style="margin-top:12px">
+          <label class="field" data-ajuste hidden><span>Ajuste realizado</span><input name="ajuste" placeholder="Calibración interna / ajuste con pesa externa"></label>
+          <label class="field full"><span>Observaciones</span><textarea name="notas" rows="2"></textarea></label>
+        </div>
+        <div class="form-err" hidden></div>
+      </form>`,
+      acciones: `<button class="btn btn-ghost" type="button" data-cancel>Cancelar</button><button class="btn btn-primary" type="button" data-ok>${icon('check', 16)} Guardar hoja</button>`,
+    });
+    const f = m.el.querySelector('form');
+    const val = (el) => el.value.trim().replace(',', '.');
+    const leer = () => ({
+      indicacion: [...f.querySelectorAll('[data-ind]')].map((tr) => ({ nominal: val(tr.querySelector('[data-nom]')), lectura: val(tr.querySelector('[data-lec]')) })),
+      excentricidad: { pesa: val(f.excPesa), lecturas: Object.fromEntries([...f.querySelectorAll('[data-pos]')].map((tr) => [tr.dataset.pos, val(tr.querySelector('[data-lec]'))])) },
+      repetibilidad: { pesa: val(f.repPesa), lecturas: [...f.querySelectorAll('[data-rep]')].map(val) },
+    });
+    const mg = (v, d = 2) => (v == null ? '—' : (v > 0 ? '+' : '') + num(v, d));
+    const pintar = () => {
+      const ev = evaluarBalanza(leer(), cfg);
+      let k = 0;
+      f.querySelectorAll('[data-ind]').forEach((tr) => {
+        const nom = val(tr.querySelector('[data-nom]')), lec = val(tr.querySelector('[data-lec]'));
+        const fila = nom !== '' || lec !== '' ? ev.indicacion.filas[k++] : null;
+        tr.querySelector('[data-eg]').textContent = fila?.errG == null ? '—' : mg(fila.errG, 4);
+        tr.querySelector('[data-em]').textContent = fila?.errMg == null ? '—' : mg(fila.errMg);
+        tr.querySelector('[data-v]').innerHTML = vered(fila?.ok == null ? null : fila.ok ? 'APTO' : 'NO APTO');
+      });
+      f.querySelector('[data-ind-max]').textContent = ev.indicacion.errMaxMg == null ? '—' : `máx. ${num(ev.indicacion.errMaxMg, 2)} mg`;
+      f.querySelector('[data-ind-v]').innerHTML = vered(ev.indicacion.veredicto);
+      ev.excentricidad.posiciones.forEach((p) => {
+        const tr = f.querySelector(`[data-pos="${p.k}"]`);
+        tr.querySelector('[data-dm]').textContent = p.desvMg == null ? '—' : mg(p.desvMg);
+        tr.querySelector('[data-v]').innerHTML = p.k === 'centro' ? '<span class="muted">referencia</span>' : vered(p.ok == null ? null : p.ok ? 'APTO' : 'NO APTO');
+      });
+      f.querySelector('[data-exc-max]').textContent = ev.excentricidad.maxMg == null ? '—' : `máx. ${num(ev.excentricidad.maxMg, 2)} mg`;
+      f.querySelector('[data-exc-v]').innerHTML = vered(ev.excentricidad.veredicto);
+      const r = ev.repetibilidad, kv = (t, v) => `<dt>${t}</dt><dd>${v}</dd>`;
+      f.querySelector('[data-rep-stats]').innerHTML = kv('N.º de mediciones (n)', r.n) + kv('Media', r.media == null ? '—' : fmtV(r.media) + ' g')
+        + kv('Máximo / mínimo', r.max == null ? '—' : `${fmtV(r.max)} / ${fmtV(r.min)} g`) + kv('Rango (máx−mín)', r.rangoMg == null ? '—' : num(r.rangoMg, 2) + ' mg')
+        + kv('Desviación estándar, s', r.sMg == null ? '—' : `<b>${num(r.sMg, 3)} mg</b>`) + kv('Coef. de variación (RSD)', r.rsd == null ? '—' : num(r.rsd, 5) + ' %')
+        + kv('s efectiva USP = máx(s; 0,41·d)', r.sEfMg == null ? '—' : num(r.sEfMg, 3) + ' mg') + kv('Carga mínima USP (k=2)', r.cargaMinG == null ? '—' : `<b>${num(r.cargaMinG, 4)} g</b>`)
+        + kv(`Veredicto (s ≤ ${fmtV(cfg.tolRep)} mg)`, vered(r.veredicto));
+      f.querySelector('[data-dict]').innerHTML = ev.global
+        ? `<div class="alerta ${ev.global === 'APTO' ? 'ok' : 'bad'}">${icon(ev.global === 'APTO' ? 'check' : 'alert', 18)}<div><b>Dictamen global: ${ev.global}</b><br><span class="sm">Calibración (indicación + excentricidad): ${ev.dictamenCal || 'incompleta'} · Repetibilidad: ${r.veredicto || 'no realizada'}</span></div></div>`
+        : '<p class="muted">Rellena al menos un ensayo para ver el dictamen.</p>';
+      f.querySelector('[data-ajuste]').hidden = f.tipo.value !== 'calibracion';
+      return ev;
+    };
+    f.addEventListener('input', pintar);
+    f.addEventListener('change', pintar);
+    m.el.querySelector('[data-cancel]').addEventListener('click', () => m.close());
+    pintar();
+    m.el.querySelector('[data-ok]').addEventListener('click', async () => {
+      const err = f.querySelector('.form-err');
+      const d = leer();
+      const ev = pintar();
+      const incompleta = ev.indicacion.filas.some((x) => x.nominal == null || x.lectura == null);
+      const msg = !f.fecha.value ? 'Indica la fecha.' : !ev.global ? 'Rellena al menos un ensayo completo (indicación, excentricidad o repetibilidad).'
+        : incompleta ? 'En el error de indicación, cada fila necesita valor nominal y lectura.' : null;
+      if (msg) { err.textContent = msg; err.hidden = false; return; }
+      const datos = { tipo: f.tipo.value, fecha: f.fecha.value, tecnico: f.tecnico.value.trim(), referencia: f.referencia.value.trim(), ajuste: f.ajuste.value.trim(), notas: f.notas.value.trim(),
+        condiciones: { temp: f.temp.value.trim().replace(',', '.'), hr: f.hr.value.trim().replace(',', '.') }, ...d };
+      m.close();
+      const ok = await this.run(() => this.model.registrarBalanza(i, datos, this.session.firma()), `Hoja de balanza de ${i.tag} guardada: ${ev.global}.`);
+      if (ok === undefined) return;
+      if (ev.global === 'NO APTO') this.proponerNCBalanza(i, datos, ev);
+    });
+  }
+
+  async proponerNCBalanza(inst, datos, ev) {
+    if (!(await this.ctx.modal.confirm(`${inst.tag} ha dado NO APTO en la hoja de balanza. ¿Quieres abrir una no conformidad?`, { titulo: 'Resultado no apto', ok: 'Abrir no conformidad' }))) return;
+    const nc = new NoConformidadModel(this.ctx.db);
+    const cfg = cfgBalanza(inst);
+    const lin = [
+      ev.indicacion.veredicto && `Error de indicación: ${ev.indicacion.veredicto} (máx. ${num(ev.indicacion.errMaxMg, 2)} mg; EMT ± ${fmtV(cfg.tolEmt)} mg)`,
+      ev.excentricidad.veredicto && `Excentricidad: ${ev.excentricidad.veredicto} (máx. ${num(ev.excentricidad.maxMg, 2)} mg; tol. ${fmtV(cfg.tolExc)} mg)`,
+      ev.repetibilidad.veredicto && `Repetibilidad: ${ev.repetibilidad.veredicto} (s = ${num(ev.repetibilidad.sMg, 3)} mg; tol. ${fmtV(cfg.tolRep)} mg)`,
+    ].filter(Boolean).join('\n');
+    await this.run(async () => {
+      nc.items = await this.ctx.db.query('no_conformidades', { orderBy: ['abiertaEn', 'desc'], limit: 300 });
+      const linea = this.ambitos.find((a) => a.id === inst.ambito && a.id !== 'laboratorio');
+      await nc.abrir({ titulo: `${TIPOS_REGISTRO[datos.tipo].texto} de balanza no apta: ${inst.tag}`, origen: 'equipo', gravedad: 'menor', planta: linea?.id || this.ambitos[1]?.id || '',
+        descripcion: `${inst.tag} (${inst.descripcion || 'Balanza'}) · ${fechaCorta(datos.fecha)}.\n${lin}${datos.notas ? '\nObservaciones: ' + datos.notas : ''}` }, this.session.firma());
+    }, 'No conformidad abierta.');
+  }
+
+  /** Hoja imprimible de un registro de balanza, con el mismo esquema que la plantilla. */
+  hojaBalanza(regId) {
+    const r = this.model.registros.find((x) => x.id === regId);
+    if (!r?.balanza) return;
+    const inst = this.model.instrumento(r.instrumentoId) || { tag: r.tag };
+    const b = r.balanza, cfg = b.cfg || {};
+    const v = (x) => (x ? `<b class="${x === 'APTO' ? 'ok' : 'bad'}">${x}</b>` : '—');
+    const sg = (x, d = 2) => (x == null ? '—' : (x > 0 ? '+' : '') + num(x, d));
+    const kv = (t, x) => `<tr><th>${t}</th><td>${x}</td></tr>`;
+    const amb = this.ambitos.find((a) => a.id === inst.ambito)?.nombre || inst.ambito || '';
+    const rep = b.repetibilidad || {};
+    const html = `<style>
+      #print-area{font:9.5pt/1.4 'Plus Jakarta Sans',Arial,sans-serif;color:#152132}@page{size:A4;margin:12mm}
+      #print-area *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      #print-area header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #0e9f8e;padding-bottom:8px;margin-bottom:10px}
+      #print-area h1{font-size:15pt;margin:0}#print-area .sub{color:#46566b;font-size:9pt}
+      #print-area h2{font-size:9.5pt;text-transform:uppercase;letter-spacing:.05em;color:#0a6c61;margin:12px 0 5px;border-bottom:1px solid #e4e9f0;padding-bottom:3px;break-after:avoid}
+      #print-area table{width:100%;border-collapse:collapse}#print-area th,#print-area td{border:1px solid #d4dce6;padding:3px 6px;font-size:8.6pt;text-align:left}
+      #print-area th{background:#f4f6f9}#print-area .n{text-align:right;font-family:monospace}
+      #print-area .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}#print-area .ok{color:#1e7a4c}#print-area .bad{color:#b3261e}
+      #print-area .dict{border:2px solid ${r.resultado === 'ok' ? '#1e7a4c' : '#b3261e'};border-radius:6px;padding:8px 10px;margin-top:12px;font-size:10pt}
+      #print-area .firmas{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:28px}#print-area .firmas div{border-top:1px solid #152132;padding-top:4px;font-size:8.5pt;color:#46566b}
+    </style>
+    <header><div><h1>${TIPOS_REGISTRO[r.tipo]?.texto || 'Verificación'} de balanza · ${e(inst.tag)}</h1><div class="sub">${e(this.session.config?.nombre || 'EDAR')} · ${e(amb)} · pesas patrón trazables</div></div>
+      <div class="sub" style="text-align:right">Fecha: <b>${fechaCorta(r.fecha)}</b><br>Realizado por: ${e(r.tecnico || '')}</div></header>
+    <div class="dos"><div><h2>Datos del equipo</h2><table>
+      ${kv('Descripción', e(inst.descripcion || '—'))}${kv('Fabricante / modelo', e(inst.modelo || '—'))}${kv('N.º de serie', e(inst.nSerie || '—'))}${kv('Ubicación', e(inst.ubicacion || '—'))}
+      ${kv('Alcance máx. / división', `${fmtV(cfg.max)} g · d = ${fmtV(cfg.d)} g`)}${kv('Pesas patrón', `Clase ${e(cfg.clasePesas || '—')}${cfg.certPesas ? ' · cert. ' + e(cfg.certPesas) : ''}${cfg.fechaPesas ? ' · cal. ' + fechaCorta(cfg.fechaPesas) : ''}`)}
+    </table></div><div><h2>Condiciones y criterios</h2><table>
+      ${kv('Temperatura / humedad', `${b.condiciones?.temp ? num(+b.condiciones.temp, 1) + ' °C' : '—'} · ${b.condiciones?.hr ? num(+b.condiciones.hr, 0) + ' %' : '—'}`)}
+      ${kv('Tolerancia error de indicación', `± ${fmtV(cfg.tolEmt)} mg`)}${kv('Tolerancia excentricidad', `${fmtV(cfg.tolExc)} mg`)}${kv('Tolerancia repetibilidad', `s ≤ ${fmtV(cfg.tolRep)} mg`)}
+      ${kv('Criterio carga mínima (USP)', `${fmtV(cfg.usp)} %`)}${kv('Próxima verificación', inst.frecuencia ? fechaCorta(sumarDiasIso(r.fecha, inst.frecuencia)) : '—')}
+    </table></div></div>
+    <h2>A) Error de indicación y linealidad</h2>
+    <table><thead><tr><th>N.º</th><th>Valor nominal (g)</th><th>Lectura (g)</th><th class="n">Error (g)</th><th class="n">Error (mg)</th><th>Veredicto</th></tr></thead><tbody>
+      ${(b.indicacion?.filas || []).map((x, k) => `<tr><td>${k + 1}</td><td class="n">${fmtV(x.nominal)}</td><td class="n">${fmtV(x.lectura)}</td><td class="n">${sg(x.errG, 4)}</td><td class="n">${sg(x.errMg)}</td><td>${v(x.ok == null ? null : x.ok ? 'APTO' : 'NO APTO')}</td></tr>`).join('') || '<tr><td colspan="6">No realizado</td></tr>'}
+      <tr><th colspan="4">Resultado global · error máx. ${b.indicacion?.errMaxMg == null ? '—' : num(b.indicacion.errMaxMg, 2) + ' mg'}</th><th colspan="2">${v(b.indicacion?.veredicto)}</th></tr></tbody></table>
+    <div class="dos"><div><h2>B) Excentricidad · pesa ${fmtV(b.excentricidad?.pesa)} g</h2>
+      <table><thead><tr><th>Posición</th><th class="n">Lectura (g)</th><th class="n">Desv. (mg)</th><th>Veredicto</th></tr></thead><tbody>
+      ${(b.excentricidad?.posiciones || []).map((p) => `<tr><td>${e(p.t)}</td><td class="n">${fmtV(p.lectura)}</td><td class="n">${sg(p.desvMg)}</td><td>${p.k === 'centro' ? 'ref.' : v(p.ok == null ? null : p.ok ? 'APTO' : 'NO APTO')}</td></tr>`).join('')}
+      <tr><th colspan="2">Máx. ${b.excentricidad?.maxMg == null ? '—' : num(b.excentricidad.maxMg, 2) + ' mg'}</th><th colspan="2">${v(b.excentricidad?.veredicto)}</th></tr></tbody></table></div>
+    <div><h2>C) Repetibilidad · pesa ${fmtV(rep.pesa)} g</h2><table>
+      ${kv('Lecturas (g)', (rep.lecturas || []).map(fmtV).join(' · ') || '—')}${kv('n / media', `${rep.n || 0} · ${rep.media == null ? '—' : fmtV(rep.media) + ' g'}`)}
+      ${kv('Rango', rep.rangoMg == null ? '—' : num(rep.rangoMg, 2) + ' mg')}${kv('s (n−1)', rep.sMg == null ? '—' : num(rep.sMg, 3) + ' mg')}${kv('RSD', rep.rsd == null ? '—' : num(rep.rsd, 5) + ' %')}
+      ${kv('s efectiva USP', rep.sEfMg == null ? '—' : num(rep.sEfMg, 3) + ' mg')}${kv('Carga mínima USP (k=2)', rep.cargaMinG == null ? '—' : num(rep.cargaMinG, 4) + ' g')}${kv('Veredicto', v(rep.veredicto))}
+    </table></div></div>
+    <div class="dict"><b>Dictamen global: ${v(b.global)}</b> · Calibración (indicación + excentricidad): ${v(b.dictamenCal)} · Repetibilidad: ${v(rep.veredicto)}
+      ${r.ajuste ? `<br>Ajuste: ${e(r.ajuste)}` : ''}${r.notas ? `<br>Observaciones: ${e(r.notas)}` : ''}</div>
+    <div class="firmas"><div>Realizado por: ${e(r.tecnico || '')}</div><div>Revisado por</div></div>`;
+    imprimirHtml(html, `Balanza ${inst.tag} ${r.fecha}`);
   }
 
   async proponerNC(inst, datos, ev) {
@@ -235,10 +435,11 @@ export class CalibracionesController extends Controller {
     const prev = m.onClose;
     m.onClose = () => { prev?.(); this.refrescarFicha = null; this.chartFicha?.destroy(); this.chartFicha = null; };
     m.el.addEventListener('click', async (ev) => {
-      const b = ev.target.closest('[data-fa],[data-act="borrarRegistro"]');
+      const b = ev.target.closest('[data-fa],[data-act="borrarRegistro"],[data-act="hojaBalanza"]');
       if (!b) return;
       ev.stopPropagation();
       if (b.dataset.act === 'borrarRegistro') return this.borrarRegistro(b.dataset.id);
+      if (b.dataset.act === 'hojaBalanza') return this.hojaBalanza(b.dataset.id);
       const a = b.dataset.fa, inst = this.model.instrumento(id);
       if (a === 'registrar') { m.close(); this.registrar(id); }
       if (a === 'editar') { m.close(); this.editarInstrumento(id); }
@@ -367,3 +568,5 @@ export class CalibracionesController extends Controller {
 }
 
 const CODIGO_EXTRAER = "(()=>{const o={calibraciones:{}};let t=null;try{t=JSON.parse(localStorage.getItem('ute-guimar-global-thresholds'))}catch(e){}['lab','edari','edaru'].forEach(p=>{const g=k=>{try{return JSON.parse(localStorage.getItem('ute-guimar-'+p+'-'+k))||[]}catch(e){return[]}};const i=g('instruments');if(i.length)o.calibraciones[p]={instruments:i,records:g('records'),thresholds:t};});const r=Object.entries(o.calibraciones).map(([k,v])=>k+': '+v.instruments.length+' instrumentos, '+v.records.length+' registros');if(!r.length){console.log('No hay calibraciones guardadas en este navegador');return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='calibraciones-antiguas.json';document.body.appendChild(a);a.click();a.remove();console.log('Descargado calibraciones-antiguas.json -> '+r.join(' | '));})()";
+
+function sumarDiasIso(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + Number(n || 0)); return isoDate(d); }
