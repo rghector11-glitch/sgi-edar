@@ -72,7 +72,7 @@ export function sumarDias(iso, n) {
 export function estadoVenc(dias) {
   if (dias === null || dias === undefined) return { k: 'sindatos', texto: 'Sin registros', clase: 'mute', orden: 0 };
   if (dias < 0) return { k: 'vencido', texto: `Vencido hace ${-dias} d`, clase: 'bad', orden: 1 };
-  if (dias <= 7) return { k: 'critico', texto: dias === 0 ? 'Vence hoy' : `Vence en ${dias} d`, clase: 'bad', orden: 2 };
+  if (dias <= 3) return { k: 'critico', texto: dias === 0 ? 'Vence hoy' : `Vence en ${dias} d`, clase: 'bad', orden: 2 };
   if (dias <= 14) return { k: 'proximo', texto: `En ${dias} d`, clase: 'warn', orden: 3 };
   return { k: 'aldia', texto: `En ${dias} d`, clase: 'ok', orden: 4 };
 }

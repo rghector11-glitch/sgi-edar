@@ -55,7 +55,7 @@ export class CalibracionesView extends View {
   renderResumen({ res, pendientes, ultimos, puedeRegistrar }) {
     const k = [
       kpi({ ico: 'target', lbl: 'Instrumentos activos', val: res.total, sub: res.sindatos ? `${res.sindatos} sin registros` : 'todos con historial' }),
-      kpi({ ico: 'alert', cls: res.vencidos ? 'bad' : 'ok', lbl: 'Vencidos', val: res.vencidos, sub: res.criticos ? `+ ${res.criticos} vencen esta semana` : 'revisión fuera de plazo' }),
+      kpi({ ico: 'alert', cls: res.vencidos ? 'bad' : 'ok', lbl: 'Vencidos', val: res.vencidos, sub: res.criticos ? `+ ${res.criticos} vencen en ≤ 3 días` : 'revisión fuera de plazo' }),
       kpi({ ico: 'clock', cls: res.proximos ? 'warn' : 'ok', lbl: 'Próximos 14 días', val: res.proximos + res.criticos, sub: 'revisiones a planificar' }),
       kpi({ ico: 'check', cls: 'ok', lbl: 'Al día', val: res.aldia, sub: res.total ? `${Math.round((res.aldia / res.total) * 100)} % del parque` : '—' }),
       kpi({ ico: 'shield', cls: res.noAptos ? 'bad' : 'ok', lbl: 'No aptos (12 meses)', val: res.noAptos, sub: `${res.registrosAnio} registros en el año` }),
