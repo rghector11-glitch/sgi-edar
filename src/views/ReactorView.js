@@ -2,7 +2,7 @@ import { marca } from '../ui/apariencia.js';
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml as e, num, fechaCorta, fechaLarga } from '../utils/format.js';
-import { RANGOS, estadoRango, rangoEdad } from '../models/reactor/calculos.js';
+import { RANGOS, estadoRango, rangoEdad, rangoDe } from '../models/reactor/calculos.js';
 import { Chart } from '../ui/charts.js';
 import { rellenarHuecos } from '../utils/series.js';
 import { vacio } from '../ui/partials.js';
@@ -29,8 +29,8 @@ const SIM = [
   { k: 'dboIn', t: 'DBO₅ entrada', u: 'mg/L', step: 5 },
 ];
 
-const rango = (k, obj) => (k === 'edad' ? rangoEdad(obj) : RANGOS[k]);
-const tagEstado = (est) => (est ? `<span class="tag ${est} plain" style="height:18px;font-size:10.5px">${est === 'ok' ? 'en rango' : est === 'warn' ? 'vigilar' : 'fuera'}</span>` : '');
+const rango = (k, inst) => rangoDe(k, inst);
+const tagEstado = (est) => (est ? `<span class="tag ${est} plain" style="height:18px;font-size:10.5px">${est === 'ok' ? 'en rango' : est === 'warn' ? 'aviso' : 'alarma'}</span>` : '');
 
 export class ReactorView extends View {
   render({ lineas, linea, dias, puedeConfigurar }) {
@@ -95,11 +95,12 @@ export class ReactorView extends View {
   }
 
   renderDia(x, r, inst) {
+    this.inst = inst;
     this.$('[data-dia-t]').textContent = `Día ${fechaLarga(x.fecha)}`;
     this.$('[data-dia-sub]').textContent = x.dboDe ? `DBO₅ de entrada del ${fechaCorta(x.dboDe)} (último dato disponible)` : 'Indicadores del proceso';
     this.$('[data-kpis]').innerHTML = METRICAS.map((m) => {
       const v = r[m.k];
-      const rg = rango(m.k, inst.edadObjetivo);
+      const rg = rango(m.k, inst);
       const est = estadoRango(v, rg);
       const extra = m.k === 'edad' && r.edadDia != null && Math.abs(r.edadDia - r.edad) > 0.5 ? `<br><span class="muted">solo hoy: ${num(r.edadDia, 1)} d</span>` : '';
       return `<button class="card kpi rx-kpi" data-desglose="${m.k}" title="Ver cómo se calcula"><div class="top"><div class="ico ${est === 'bad' ? 'bad' : est === 'warn' ? 'warn' : ''}">${icon(m.ico, 18)}</div><div class="lbl">${m.t}</div><span class="rx-q">?</span></div>
@@ -156,7 +157,7 @@ export class ReactorView extends View {
       ${filas.map(([t, k, u, d]) => {
         const a = real[k], b = sim[k];
         const dif = a != null && b != null ? b - a : null;
-        const est = estadoRango(b, k === 'edad' ? rangoEdad(sim.entradas.objetivo) : RANGOS[k]);
+        const est = estadoRango(b, rangoDe(k, { ...this.inst, edadObjetivo: sim.entradas.objetivo }));
         return `<tr><td>${t} <span class="muted" style="font-size:11px">${u}</span></td><td class="num">${a == null ? '—' : num(a, d)}</td><td class="num ${est === 'bad' ? 'bad' : est === 'warn' ? 'warn' : ''}"><b>${b == null ? '—' : num(b, d)}</b></td><td class="num">${dif == null || Math.abs(dif) < 10 ** -d ? '' : (dif > 0 ? '▲ ' : '▼ ') + num(Math.abs(dif), d)}</td></tr>`;
       }).join('')}</tbody></table>
       ${consejo ? `<div class="alerta ${consejo.nivel}" style="margin-top:10px">${icon('bell', 16)}<div>${e(consejo.texto)}</div></div>` : ''}`;
@@ -165,7 +166,7 @@ export class ReactorView extends View {
   renderGrafica(lista, resultados, metrica, inst) {
     if (metrica === 'qpur') return this.graficaQPurga(lista, resultados);
     const m = METRICAS.find((x) => x.k === metrica);
-    const rg = rango(metrica, inst.edadObjetivo);
+    const rg = rango(metrica, inst);
     const cv = this.$('[data-chart]');
     this.chart?.destroy();
     const { data: suave, estimado } = rellenarHuecos(resultados.map((r) => r[metrica]));

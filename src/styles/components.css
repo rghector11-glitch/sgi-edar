@@ -707,3 +707,11 @@ details.formulas[open] > summary { border-bottom: 1px solid var(--line); }
 .bal-stats { margin: 0; }
 .bal-dict { margin-top: 16px; }
 @media (max-width: 720px) { .bal-rep { grid-template-columns: 1fr; } }
+
+/* Umbrales de alerta */
+.umb-t .umb-g td { background: var(--soft, rgba(0,0,0,.03)); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); }
+.umb-t th.umb-a, .umb-t td.umb-a { background: color-mix(in srgb, var(--warn) 9%, transparent); color: var(--warn-ink, var(--warn)); }
+.umb-t th.umb-r, .umb-t td.umb-r { background: color-mix(in srgb, var(--bad) 8%, transparent); color: var(--bad-ink, var(--bad)); }
+.umb-t tr.muted td { opacity: .55; }
+.umb-in { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.umb-in .input { height: 30px; padding: 0 8px; }

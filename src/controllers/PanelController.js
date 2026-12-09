@@ -3,6 +3,7 @@ import { PanelView } from '../views/PanelView.js';
 import { AnaliticaModel } from '../models/AnaliticaModel.js';
 import { TareaModel } from '../models/TareaModel.js';
 import { NoConformidadModel } from '../models/NoConformidadModel.js';
+import { umbralesDe, nivel } from '../config/umbrales.js';
 import { ConfigModel } from '../models/ConfigModel.js';
 import { ExplotacionModel } from '../models/ExplotacionModel.js';
 import { evaluarAnalitica, evaluarParametro, conformidadSerie } from '../models/calidad.js';
@@ -89,7 +90,7 @@ export class PanelController extends Controller {
   }
 
   pintarCalidad() {
-    const limites = ConfigModel.limites(this.session.config);
+    const limites = ConfigModel.limites(this.session.config, this.planta.id);
     const ids = (this.planta.parametros || Object.keys(limites)).filter((id) => limites[id]);
     const items = this.analiticas.items; // desc
     const explot = this.explotacion.items; // desc
@@ -144,6 +145,7 @@ export class PanelController extends Controller {
     const eDia = dias.map((f) => num(exPorFecha[f]?.consumoKwh));
     const ratios = dias.map((_, i) => (qDia[i] && eDia[i] ? eDia[i] / qDia[i] : null));
     const resumen = { qMedia: media(qDia), qUlt: qDia.findLast((v) => v), eMedia: media(eDia), ratio: media(ratios) };
+    resumen.ratioNivel = nivel(umbralesDe(this.session.config, this.planta.id).kwh, resumen.ratio);
 
     let labels, qSerie, eSerie;
     if (P.mensual && ultimoDia) {

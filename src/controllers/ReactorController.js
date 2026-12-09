@@ -1,8 +1,9 @@
 import { Controller } from '../core/Controller.js';
 import { ReactorView, METRICAS } from '../views/ReactorView.js';
 import { ReactorModel } from '../models/ReactorModel.js';
+import { umbralesDe } from '../config/umbrales.js';
 import { ConfigModel } from '../models/ConfigModel.js';
-import { calcular, consejoPurga, aplicarMediaEdad, desglose } from '../models/reactor/calculos.js';
+import { calcular, consejoPurga, aplicarMediaEdad, desglose, rangosDeUmbrales } from '../models/reactor/calculos.js';
 import { escapeHtml as e } from '../utils/format.js';
 import { imprimirInformeReactor } from '../ui/informeReactor.js';
 import { isoDate } from '../utils/format.js';
@@ -41,6 +42,7 @@ export class ReactorController extends Controller {
   async cargar() {
     const [inst, lista] = await Promise.all([this.model.parametros(this.linea), this.model.periodo(this.linea, this.dias)]);
     this.inst = inst;
+    inst.rangos = rangosDeUmbrales(umbralesDe(this.session.config, this.linea));
     this.lista = lista;
     this.view.renderAviso({ ...inst, volumen: inst.volumen || lista.find((x) => x.d.volumen)?.d.volumen }, this.can('reactor.configurar'));
     if (!lista.length) return this.view.renderVacio();

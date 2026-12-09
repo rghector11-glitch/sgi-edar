@@ -91,9 +91,9 @@ export class PanelView extends View {
     this.$('[data-per-sub]').textContent = desde ? `Del ${per}${mensual ? ' · media diaria de cada mes' : ' · valores diarios'}` : 'Sin datos de explotación';
     this.$('[data-q-sub]').textContent = mensual ? 'Media diaria por mes · m³/d' : 'Diario · m³/d';
     this.$('[data-e-sub]').textContent = mensual ? 'Media diaria por mes · kWh/d' : 'Diario · kWh/d';
-    const res = (pares) => pares.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('');
+    const res = (pares) => pares.map(([l, v, c]) => `<div><span>${l}</span><b class="${c ? 'c-' + c : ''}" ${c && c !== 'ok' ? `title="${c === 'bad' ? 'Alarma roja' : 'Aviso amarillo'}: consumo específico por encima del umbral de la línea"` : ''}>${v}</b></div>`).join('');
     this.$('[data-q-res]').innerHTML = res([['Media', num(resumen.qMedia, 0)], ['Último', num(resumen.qUlt, 0)]]);
-    this.$('[data-e-res]').innerHTML = res([['Media', num(resumen.eMedia, 0)], ['kWh/m³', num(resumen.ratio, 2)]]);
+    this.$('[data-e-res]').innerHTML = res([['Media', num(resumen.eMedia, 0)], ['kWh/m³', num(resumen.ratio, 2), resumen.ratioNivel === 'ok' ? '' : resumen.ratioNivel]]);
     const lbs = labels.map(etiqueta);
     const sufijo = mensual ? ' (media del mes)' : '';
     this.chartQ = this.#serieSimple(this.chartQ, '[data-chart-q]', lbs, caudal, { nombre: 'Caudal entrada' + sufijo, unidad: 'm³/d', color: '#2f6fd0', tipo: mensual ? 'bar' : 'line', puntos: labels.length <= 31 });

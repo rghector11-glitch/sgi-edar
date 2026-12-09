@@ -14,7 +14,7 @@ export function barrasParametros(parametros) {
   if (!parametros.length) return `<div class="empty">${icon('flask', 32)}<b>Sin datos</b></div>`;
   return parametros.map((p) => {
     const w = p.ratio === null ? 0 : Math.min(p.ratio, 1.5) / 1.5 * 100;
-    const cls = p.estado === 'incumple' ? 'bad' : p.estado === 'vigilar' ? 'warn' : '';
+    const cls = p.estado === 'incumple' || p.estado === 'alarma' ? 'bad' : p.estado === 'vigilar' ? 'warn' : '';
     const sub = p.salida === null ? '' : p.rendimiento !== null ? ` · rend. ${num(p.rendimiento, 0)} %` : ' · sin entrada';
     // Prueba no realizada ese día → se muestra 0
     const valor = p.salida === null ? 0 : p.salida;
@@ -29,7 +29,8 @@ export function barrasParametros(parametros) {
 export function bannerEstado(ev, fecha, planta) {
   const map = {
     ok: ['ok', 'check', 'Efluente conforme', 'Todos los parámetros cumplen el RD 509/1996.'],
-    vigilar: ['warn', 'alert', 'Conforme · vigilar', `${ev.nVigilar} parámetro(s) por encima del 85 % del límite.`],
+    vigilar: ['warn', 'alert', 'Conforme · aviso amarillo', `${ev.nVigilar} parámetro(s) fuera del umbral de aviso de la línea.`],
+    alarma: ['bad', 'alert', 'Conforme · alarma roja', `${ev.nAlarma} parámetro(s) en alarma (umbral interno). El vertido cumple: el color no acredita incumplimiento.`],
     incumple: ['bad', 'alert', 'Incumplimiento de vertido', `${ev.nIncumple} parámetro(s) superan el límite y no alcanzan el rendimiento mínimo.`],
     sin_dato: fecha
       ? ['mute', 'flask', 'Sin analítica ese día', 'El último día cargado no tiene resultados de laboratorio del efluente.']

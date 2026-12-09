@@ -33,7 +33,7 @@ export class ConfigModel extends Model {
     return config?.plantas?.length ? config.plantas : PLANTAS_DEFECTO;
   }
 
-  static limites(config) { return limitesEfectivos(config); }
+  static limites(config, plantaId) { return limitesEfectivos(config, plantaId); }
 
   async guardarGeneral({ nombre, titular }, firma) {
     await this.db.batch([
@@ -48,6 +48,11 @@ export class ConfigModel extends Model {
       limites[p.id] = { limite: valores[`${p.id}_lim`], reduccionMin: valores[`${p.id}_red`] };
     });
     await this.db.set(ConfigModel.PATH, { limites, actualizadoPor: firma, actualizadoEn: this.db.now() }, { merge: true });
+  }
+
+  /** Umbrales de alerta de una línea: solo se guardan los que difieren de los de por defecto. */
+  async guardarUmbrales(plantaId, mapa, firma) {
+    await this.db.update(ConfigModel.PATH, { [`umbrales.${plantaId}`]: mapa, actualizadoPor: firma, actualizadoEn: this.db.now() });
   }
 
   async guardarPlantas(plantas, firma) {

@@ -1,6 +1,6 @@
 import { escapeHtml as e, num, fechaCorta } from '../utils/format.js';
 import { METRICAS } from '../views/ReactorView.js';
-import { consejoPurga, RANGOS, rangoEdad } from '../models/reactor/calculos.js';
+import { consejoPurga, RANGOS, rangoEdad, rangoDe } from '../models/reactor/calculos.js';
 import { graficaImagen } from './graficaInforme.js';
 import { rellenarHuecos } from '../utils/series.js';
 
@@ -39,7 +39,7 @@ export function imprimirInformeReactor({ linea, inst, lista, res, idx, instalaci
   const labels = lista.map((d) => fechaCorta(d.fecha));
   const graficas = GRAFICAS_INFORME.map(({ k, color }) => {
     const m = METRICAS.find((x) => x.k === k);
-    const rg = k === 'edad' ? rangoEdad(inst.edadObjetivo) : RANGOS[k];
+    const rg = rangoDe(k, inst);
     const serie = rellenarHuecos(res.map((r) => r[k]));
     const hay = serie.data.some((v) => v != null) && lista.length > 1;
     const fuera = rg ? (v) => v < rg.min || v > rg.max : () => false;

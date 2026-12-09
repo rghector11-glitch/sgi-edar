@@ -23,9 +23,9 @@ export class ProcedimientoModel extends Model {
 
   calculadora(p) { return p?.calc ? CALCULADORAS[p.calc] : null; }
 
-  calcular(p, valores) {
+  calcular(p, valores, umbrales) {
     const c = this.calculadora(p);
-    return c ? c.calcular(valores) : [];
+    return c ? c.calcular(valores, umbrales) : [];
   }
 
   /** Procedimiento anterior y siguiente (para navegar entre fichas). */

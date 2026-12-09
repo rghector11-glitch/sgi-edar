@@ -1,4 +1,5 @@
 import { PARAMETROS, UMBRAL_VIGILAR } from '../config/app.config.js';
+import { umbralesDe, nivel, peor } from '../config/umbrales.js';
 
 /**
  * Lógica de negocio de calidad del efluente (funciones puras, fáciles de probar).
@@ -9,17 +10,23 @@ import { PARAMETROS, UMBRAL_VIGILAR } from '../config/app.config.js';
 
 export const ESTADOS = {
   ok:        { id: 'ok',        texto: 'Conforme',  clase: 'ok' },
-  vigilar:   { id: 'vigilar',   texto: 'Vigilar',   clase: 'warn' },
+  vigilar:   { id: 'vigilar',   texto: 'Aviso',     clase: 'warn' },
+  alarma:    { id: 'alarma',    texto: 'Alarma',    clase: 'bad' },
   incumple:  { id: 'incumple',  texto: 'Incumple',  clase: 'bad' },
   sin_dato:  { id: 'sin_dato',  texto: 'Sin dato',  clase: 'mute' },
 };
 
-/** Límites efectivos: los de la instalación o, si faltan, los del RD 509/1996. */
-export function limitesEfectivos(config) {
+/**
+ * Límites efectivos: los de la instalación o, si faltan, los del RD 509/1996.
+ * Con plantaId se añaden los umbrales de alerta de esa línea (aviso amarillo / alarma roja).
+ */
+export function limitesEfectivos(config, plantaId) {
   const out = {};
+  const umb = plantaId ? umbralesDe(config, plantaId) : null;
   PARAMETROS.forEach((p) => {
     const c = config?.limites?.[p.id] || {};
-    out[p.id] = { ...p, limite: num(c.limite) ?? p.limite, reduccionMin: num(c.reduccionMin) ?? p.reduccionMin };
+    out[p.id] = { ...p, limite: num(c.limite) ?? p.limite, reduccionMin: num(c.reduccionMin) ?? p.reduccionMin,
+      ...(umb ? { umb: umb[p.id], umbRend: umb['r_' + p.id] } : {}) };
   });
   return out;
 }
@@ -31,10 +38,15 @@ export function evaluarParametro(param, entrada, salida) {
   const rendimiento = e && e > 0 ? Math.max(0, (1 - s / e) * 100) : null;
   const cumpleConc = ratio !== null && ratio <= 1;
   const cumpleRend = rendimiento !== null && rendimiento >= param.reduccionMin;
+  // Umbrales de alerta de la línea (si se han pasado): rojo prevalece sobre amarillo
+  const alertaConc = param.umb ? nivel(param.umb, s) : null;
+  const alertaRend = param.umbRend ? nivel(param.umbRend, rendimiento) : null;
+  const alerta = peor(alertaConc, alertaRend);
   let estado = 'ok';
   if (!cumpleConc && !cumpleRend) estado = 'incumple';
+  else if (param.umb || param.umbRend) estado = alerta === 'bad' ? 'alarma' : alerta === 'warn' ? 'vigilar' : 'ok';
   else if (ratio !== null && ratio >= UMBRAL_VIGILAR) estado = 'vigilar';
-  return { ...param, salida: s, entrada: e, ratio, rendimiento, cumpleConc, cumpleRend, estado };
+  return { ...param, salida: s, entrada: e, ratio, rendimiento, cumpleConc, cumpleRend, estado, alertaConc, alertaRend };
 }
 
 /** Evalúa una analítica completa → { parametros[], estado global, nIncumple } */
@@ -45,8 +57,9 @@ export function evaluarAnalitica(a, limites, idsParametros) {
   const conDato = parametros.filter((p) => p.estado !== 'sin_dato');
   const nIncumple = conDato.filter((p) => p.estado === 'incumple').length;
   const nVigilar = conDato.filter((p) => p.estado === 'vigilar').length;
-  const estado = !conDato.length ? 'sin_dato' : nIncumple ? 'incumple' : nVigilar ? 'vigilar' : 'ok';
-  return { parametros, estado, nIncumple, nVigilar };
+  const nAlarma = conDato.filter((p) => p.estado === 'alarma').length;
+  const estado = !conDato.length ? 'sin_dato' : nIncumple ? 'incumple' : nAlarma ? 'alarma' : nVigilar ? 'vigilar' : 'ok';
+  return { parametros, estado, nIncumple, nVigilar, nAlarma };
 }
 
 /** % de muestras conformes por parámetro en una serie. */

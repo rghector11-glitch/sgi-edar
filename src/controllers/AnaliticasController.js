@@ -1,6 +1,7 @@
 import { Controller } from '../core/Controller.js';
 import { AnaliticasView } from '../views/AnaliticasView.js';
 import { AnaliticaModel } from '../models/AnaliticaModel.js';
+import { umbralesDe, nivel } from '../config/umbrales.js';
 import { ConfigModel } from '../models/ConfigModel.js';
 import { evaluarAnalitica, conformidadSerie, ESTADOS } from '../models/calidad.js';
 import { PARAMETROS_EXTRA } from '../config/app.config.js';
@@ -43,13 +44,13 @@ export class AnaliticasController extends Controller {
   buscar(id) { return this.model.items.find((a) => a.id === id); }
 
   get params() {
-    const lim = ConfigModel.limites(this.session.config);
+    const lim = ConfigModel.limites(this.session.config, this.planta.id);
     return (this.planta.parametros || Object.keys(lim)).filter((id) => lim[id]).map((id) => lim[id]);
   }
 
   pintar() {
     const params = this.params;
-    const lim = ConfigModel.limites(this.session.config);
+    const lim = ConfigModel.limites(this.session.config, this.planta.id);
     const ids = params.map((p) => p.id);
     if (!this.param || !ids.includes(this.param)) this.param = ids[0];
 
@@ -78,17 +79,18 @@ export class AnaliticasController extends Controller {
     if (!this.model.items.length) return this.ctx.toast.warn('No hay analíticas en el periodo seleccionado.');
     imprimirInformeCalidad({
       instalacion: this.session.config?.nombre, planta: this.planta.nombre, params: this.params,
-      limites: ConfigModel.limites(this.session.config), items: this.model.items, dias: this.dias, autor: this.session.nombre,
+      limites: ConfigModel.limites(this.session.config, this.planta.id), items: this.model.items, dias: this.dias, autor: this.session.nombre,
     });
   }
 
   ver(id) {
     const a = this.buscar(id);
     if (!a) return;
-    const lim = ConfigModel.limites(this.session.config);
+    const lim = ConfigModel.limites(this.session.config, this.planta.id);
     const ev = evaluarAnalitica(a, lim, this.params.map((p) => p.id));
-    const filas = ev.parametros.map((p) => `<tr><td><b>${e(p.nombre)}</b></td><td class="num">${num(p.entrada, p.decimales)}</td><td class="num ${p.estado === 'incumple' ? 'bad' : p.estado === 'vigilar' ? 'warn' : ''}">${num(p.salida, p.decimales)}</td><td class="num">${num(p.limite, p.decimales)}</td><td class="num">${p.rendimiento === null ? '—' : num(p.rendimiento, 1) + ' %'}</td><td>${estadoTag(p.estado)}</td></tr>`).join('');
-    const extra = PARAMETROS_EXTRA.filter((p) => a.extra?.[p.id] !== undefined).map((p) => `${p.nombre}: <b>${num(a.extra[p.id], p.decimales)}</b> ${p.unidad}`).join(' · ');
+    const filas = ev.parametros.map((p) => `<tr><td><b>${e(p.nombre)}</b></td><td class="num">${num(p.entrada, p.decimales)}</td><td class="num ${p.alertaConc === 'bad' || p.estado === 'incumple' ? 'bad' : p.alertaConc === 'warn' ? 'warn' : ''}">${num(p.salida, p.decimales)}</td><td class="num">${num(p.limite, p.decimales)}</td><td class="num ${p.alertaRend === 'bad' ? 'bad' : p.alertaRend === 'warn' ? 'warn' : ''}">${p.rendimiento === null ? '—' : num(p.rendimiento, 1) + ' %'}</td><td>${estadoTag(p.estado)}</td></tr>`).join('');
+    const umb = umbralesDe(this.session.config, this.planta.id);
+    const extra = PARAMETROS_EXTRA.filter((p) => a.extra?.[p.id] !== undefined).map((p) => { const nv = nivel(umb[p.id], a.extra[p.id]); return `${p.nombre}: <b class="${nv === 'bad' ? 'c-bad' : nv === 'warn' ? 'c-warn' : ''}">${num(a.extra[p.id], p.decimales)}</b> ${p.unidad}`; }).join(' · ');
     this.ctx.modal.open({
       titulo: `Analítica ${a.fecha}`, subtitulo: `${this.planta.nombre} · ${ESTADOS[ev.estado].texto}`, ancho: 720,
       body: `<div class="table-wrap" style="border:1px solid var(--line);border-radius:12px"><table class="t"><thead><tr><th>Parámetro</th><th class="num">Entrada</th><th class="num">Salida</th><th class="num">Límite</th><th class="num">Rendimiento</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>

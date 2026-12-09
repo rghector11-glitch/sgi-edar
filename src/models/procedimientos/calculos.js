@@ -1,3 +1,4 @@
+import { nivel, textoUmbral } from '../../config/umbrales.js';
 /**
  * Calculadoras de los procedimientos de laboratorio (lógica pura, sin DOM).
  * Cada calculadora declara sus campos y una función que devuelve
@@ -61,7 +62,7 @@ export const CALCULADORAS = {
         out.push({ lbl: 'SSV', val: fmt(ssv, 1), unit: 'mg/L', cls: ssv < 0 ? 'bad' : '' });
         if (ok(ss) && ss > 0) out.push({ lbl: 'SSV / SS', val: fmt((ssv / ss) * 100, 1), unit: '%' });
       }
-      if (out.some((r) => r.cls === 'bad')) out.push({ lbl: 'Revisar', val: 'Resultado negativo', cls: 'bad', nota: 'Alguna pesada final es menor que la inicial.' });
+      if (out.some((r) => r.cls === 'bad' && !r.nota)) out.push({ lbl: 'Revisar', val: 'Resultado negativo', cls: 'bad', nota: 'Alguna pesada final es menor que la inicial.' });
       return out;
     },
   },
@@ -92,20 +93,21 @@ export const CALCULADORAS = {
       { k: 'm3', lbl: 'm₃ · crisol + seco (105 °C)', unit: 'g' },
       { k: 'm4', lbl: 'm₄ · crisol + cenizas (550 °C)', unit: 'g' },
     ],
-    calcular(x) {
+    calcular(x, umb) {
       const [m1, m2, m3, m4] = ['m1', 'm2', 'm3', 'm4'].map((k) => n(x[k]));
       const out = [];
+      const aviso = (u, v) => { const nv = nivel(u, v); return nv && nv !== 'ok' ? { cls: nv, nota: `${nv === 'bad' ? 'Alarma roja' : 'Aviso amarillo'}: ${textoUmbral(u, nv === 'bad' ? 'r' : 'a')} (umbral de la instalación)` } : {}; };
       if (todos(m1, m2, m3) && m2 !== m1) {
         const s = ((m3 - m1) / (m2 - m1)) * 100;
-        out.push({ lbl: 'Sequedad', val: fmt(s, 2), unit: '%', cls: s < 0 || s > 100 ? 'bad' : 'ok' });
+        out.push({ lbl: 'Sequedad', val: fmt(s, 2), unit: '%', cls: s < 0 || s > 100 ? 'bad' : 'ok', ...(s >= 0 && s <= 100 ? aviso(umb?.sequedad, s) : {}) });
         out.push({ lbl: 'Humedad', val: fmt(100 - s, 2), unit: '%' });
       }
       if (todos(m1, m3, m4) && m3 !== m1) {
         const mv = ((m3 - m4) / (m3 - m1)) * 100;
-        out.push({ lbl: 'Materia volátil', val: fmt(mv, 2), unit: '% s.m.s.', cls: mv < 0 || mv > 100 ? 'bad' : 'ok' });
+        out.push({ lbl: 'Materia volátil (SSV/SS)', val: fmt(mv, 2), unit: '% s.m.s.', cls: mv < 0 || mv > 100 ? 'bad' : 'ok', ...(mv >= 0 && mv <= 100 ? aviso(umb?.ssv, mv) : {}) });
         out.push({ lbl: 'Cenizas', val: fmt(100 - mv, 2), unit: '% s.m.s.' });
       }
-      if (out.some((r) => r.cls === 'bad')) out.push({ lbl: 'Revisar', val: 'Fuera de 0–100 %', cls: 'bad', nota: 'Comprueba el orden de las pesadas.' });
+      if (out.some((r) => r.cls === 'bad' && !r.nota)) out.push({ lbl: 'Revisar', val: 'Fuera de 0–100 %', cls: 'bad', nota: 'Comprueba el orden de las pesadas.' });
       return out;
     },
   },

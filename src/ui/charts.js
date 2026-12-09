@@ -32,7 +32,7 @@ export function lineChart(canvas, { labels, datasets, yMax, yTitle, limite }) {
         x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
         y: { beginAtZero: true, suggestedMax: yMax, title: { display: !!yTitle, text: yTitle } },
       },
-      plugins: { limite: limite ? { value: limite.value, label: limite.label } : false },
+      plugins: { limite: limite ? { value: limite.value, label: limite.label, aviso: limite.aviso } : false },
     },
   });
 }

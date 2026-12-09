@@ -1,3 +1,5 @@
+import { umbralesDe } from '../config/umbrales.js';
+import { ConfigModel } from '../models/ConfigModel.js';
 import { Controller } from '../core/Controller.js';
 import { ProcedimientoModel } from '../models/ProcedimientoModel.js';
 import { ProcedimientosView, ProcedimientoView, nombreCategoria } from '../views/ProcedimientosView.js';
@@ -40,7 +42,7 @@ export class ProcedimientoController extends Controller {
 
   calcular(valores) {
     this.valores = valores;
-    this.res = this.model.calcular(this.p, valores);
+    this.res = this.model.calcular(this.p, valores, umbralesDe(this.session.config, ConfigModel.plantas(this.session.config)[0]?.id));
     this.view.renderResultados(this.res);
   }
 

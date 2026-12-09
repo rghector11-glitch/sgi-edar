@@ -24,9 +24,13 @@ export const RANGOS = {
 const n = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const div = (a, b) => (a == null || b == null || b === 0 ? null : a / b);
 
-/** Estado de un valor respecto a su rango: ok · warn (fuera, cerca) · bad (muy fuera) · null */
+/**
+ * Estado de un valor respecto a su rango: ok · warn (aviso amarillo) · bad (alarma roja) · null.
+ * Si el rango trae rmin/rmax (umbrales de la línea), se usan esas bandas; si no, una estimación.
+ */
 export function estadoRango(v, r) {
   if (v == null || !r) return null;
+  if (r.rmin != null && r.rmax != null) return v < r.rmin || v > r.rmax ? 'bad' : v < r.min || v > r.max ? 'warn' : 'ok';
   if (v >= r.min && v <= r.max) return 'ok';
   const ancho = r.max - r.min || r.max || 1;
   const fuera = v < r.min ? (r.min - v) / ancho : (v - r.max) / ancho;
@@ -188,6 +192,22 @@ export function desglose(k, r) {
 }
 
 /** Rango de la edad del fango centrado en el objetivo (±20 %). */
+/** Umbrales de alerta de la línea → rangos del reactor (clave del reactor → id del umbral, factor de unidad). */
+const MAPA_UMBRAL = { od: ['od', 1], mlss: ['sslm', 1000], ivf: ['ivf', 1], edad: ['edad', 1], fm: ['fm', 1], cv: ['cv', 1], ir: ['ir', 1] };
+export function rangosDeUmbrales(umb) {
+  const out = {};
+  Object.entries(MAPA_UMBRAL).forEach(([k, [id, f]]) => {
+    const u = umb?.[id];
+    if (!u || u.activo === false || u.tipo !== 'rango') return;
+    const fmt = (x) => (x * f).toLocaleString('es-ES', { maximumFractionDigits: 3 });
+    out[k] = { ...RANGOS[k], min: u.a[0] * f, max: u.a[1] * f, rmin: u.r[0] * f, rmax: u.r[1] * f,
+      txt: `${fmt(u.a[0])}–${fmt(u.a[1])} (rojo fuera de ${fmt(u.r[0])}–${fmt(u.r[1])})` };
+  });
+  return out;
+}
+/** Rango a aplicar a un indicador: el umbral de la línea si existe; si no, el de referencia. */
+export const rangoDe = (k, inst = {}) => inst.rangos?.[k] || (k === 'edad' ? rangoEdad(inst.edadObjetivo ?? 15) : RANGOS[k]);
+
 export const rangoEdad = (objetivo) => ({ ...RANGOS.edad, min: objetivo * 0.8, max: objetivo * 1.2, txt: `objetivo ${objetivo} d ±20 %` });
 
 /** Recomendación de purga en lenguaje llano. */

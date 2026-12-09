@@ -90,12 +90,12 @@ export class AnaliticasView extends View {
     this.chart = this.#grafica('[data-chart]', labels, sal, {
       nombre: 'Salida', unidad: param.unidad, dec: param.decimales, color: marca(),
       malo: (v) => v > param.limite, yMax: param.limite * 1.3,
-      limite: { value: param.limite, label: `Límite ${num(param.limite, param.decimales)}` },
+      limite: { value: param.limite, label: `Límite ${num(param.limite, param.decimales)}`, ...(param.umb?.activo && param.umb.tipo === 'max' ? { aviso: { value: param.umb.a, label: `Aviso ${num(param.umb.a, param.decimales)}` } } : {}) },
     });
     this.chartR = this.#grafica('[data-chart-r]', labels, rend, {
       nombre: 'Rendimiento', unidad: '%', dec: 1, color: '#2f6fd0',
       malo: (v) => v < param.reduccionMin, yMax: 100, yMin: Math.max(0, Math.min(param.reduccionMin - 15, ...rend.data.filter((v) => v != null)) - 5),
-      limite: { value: param.reduccionMin, label: `Mínimo ${num(param.reduccionMin, 0)} %` },
+      limite: { value: param.reduccionMin, label: `Mínimo ${num(param.reduccionMin, 0)} %`, ...(param.umbRend?.activo && param.umbRend.tipo === 'min' ? { aviso: { value: param.umbRend.a, label: `Aviso ${num(param.umbRend.a, 0)} %` } } : {}) },
     });
   }
 
@@ -130,7 +130,8 @@ export class AnaliticasView extends View {
     this.$('[data-tabla]').innerHTML = `<table class="t"><thead><tr><th>Fecha</th>
       ${params.map((p) => `<th class="num">${e(p.nombre)}</th>`).join('')}<th>Estado</th><th>Validación</th><th></th></tr></thead><tbody>
       ${filas.map(({ a, ev }) => `<tr class="click" data-id="${e(a.id)}"><td class="nowrap"><b>${fechaCorta(a.fecha)}</b></td>
-        ${params.map((p) => { const x = ev.parametros.find((q) => q.id === p.id); const c = x?.estado === 'incumple' ? 'bad' : x?.estado === 'vigilar' ? 'warn' : ''; return `<td class="num ${c}">${num(x?.salida, p.decimales)}</td>`; }).join('')}
+        ${params.map((p) => { const x = ev.parametros.find((q) => q.id === p.id); const c = x?.estado === 'incumple' || x?.estado === 'alarma' ? 'bad' : x?.estado === 'vigilar' ? 'warn' : ''; const por = !x || !c ? '' : x.estado === 'incumple' ? 'Incumple el límite de vertido' : [x.alertaConc && x.alertaConc !== 'ok' ? `salida ${num(x.salida, p.decimales)} ${p.unidad}` : '', x.alertaRend && x.alertaRend !== 'ok' ? `rendimiento ${num(x.rendimiento, 1)} %` : ''].filter(Boolean).join(' y ');
+          return `<td class="num ${c}" ${por ? `title="${e((x.estado === 'alarma' ? 'Alarma roja por ' : x.estado === 'vigilar' ? 'Aviso amarillo por ' : '') + por)}"` : ''}>${num(x?.salida, p.decimales)}${x?.alertaRend && x.alertaRend !== 'ok' && x.alertaConc === 'ok' ? '<sup>r</sup>' : ''}</td>`; }).join('')}
         <td>${estadoTag(ev.estado)}</td>
         <td>${a.validado ? tag('Validada', 'ok') : tag('Pendiente', 'mute')}</td>
         <td class="acts">

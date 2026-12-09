@@ -3,12 +3,15 @@ import { View, raw } from '../core/View.js';
 import { ConfigModel } from '../models/ConfigModel.js';
 import { CopiaModel, GRUPOS } from '../models/CopiaModel.js';
 import { PARAMETROS, APP_VERSION } from '../config/app.config.js';
+import { UMBRALES, GRUPOS_UMBRAL, NOTA_UMBRALES, umbralesDe, textoUmbral } from '../config/umbrales.js';
 import { icon } from '../ui/icons.js';
 import { tag } from '../ui/partials.js';
 import { num, escapeHtml as e } from '../utils/format.js';
 
 class AjustesView extends View {
-  render({ config, plantas, limites, demo }) {
+  render({ config, plantas, limites, demo, umbPlanta }) {
+    const pu = plantas.find((p) => p.id === umbPlanta) || plantas[0];
+    const umb = umbralesDe(config, pu?.id);
     this.root.innerHTML = this.html`
       <div class="page-head"><div class="t"><h2>Ajustes</h2><p>Configuración de la instalación (solo administrador)</p></div></div>
       <div class="grid g-2e">
@@ -29,6 +32,16 @@ class AjustesView extends View {
         </tbody></table></div></div>
       </section>
       <section class="card">
+        <div class="card-h"><div><h3>Umbrales de alerta</h3><p>Aviso amarillo y alarma roja por línea. Criterio técnico interno: el cumplimiento legal se evalúa con los límites de vertido.</p></div>
+          <button class="r btn btn-ghost btn-sm" data-act="umbrales" data-id="${e(pu?.id || '')}">${raw(icon('edit', 14))} Editar umbrales</button></div>
+        ${raw(plantas.length > 1 ? `<div class="card-b" style="padding-bottom:0;display:flex;gap:6px;flex-wrap:wrap">${plantas.map((p) => `<button class="btn btn-sm ${p.id === pu.id ? 'btn-primary' : 'btn-ghost'}" data-act="umb-planta" data-id="${e(p.id)}">${e(p.nombre)}</button>`).join('')}</div>` : '')}
+        <div class="card-b flush"><div class="table-wrap"><table class="t umb-t"><thead><tr><th>Parámetro</th><th class="umb-a">Aviso amarillo</th><th class="umb-r">Alarma roja</th><th></th></tr></thead><tbody>
+          ${raw(GRUPOS_UMBRAL.map((g) => `<tr class="umb-g"><td colspan="4">${e(g.t)}</td></tr>` + UMBRALES.filter((u) => u.g === g.k).map((d) => { const u = umb[d.id];
+            return `<tr class="${u.activo ? '' : 'muted'}"><td>${e(u.t)}${u.u ? ` <span class="muted">(${e(u.u)})</span>` : ''}${u.avm ? ` <span class="tag info plain" style="height:17px;font-size:10px">AVM${u.avm === '*' ? '*' : ''}</span>` : ''}</td>
+              <td class="umb-a">${u.activo ? e(textoUmbral(u, 'a')) : 'Desactivado'}</td><td class="umb-r">${u.activo ? e(textoUmbral(u, 'r')) : '—'}</td><td>${u.propio ? tag('Modificado', 'teal', true) : ''}</td></tr>`; }).join('')).join(''))}
+        </tbody></table></div><p class="nota-mini" style="padding:10px 16px 14px;margin:0">${e(NOTA_UMBRALES)}</p></div>
+      </section>
+      <section class="card">
         <div class="card-h"><div><h3>Copia de seguridad y restablecer</h3><p>Descarga todos los datos en un archivo, recupéralos o deja la instalación vacía para empezar de cero. Los usuarios y la configuración no se borran nunca desde aquí.</p></div></div>
         <div class="card-b" style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn btn-primary" data-act="copia">${raw(icon('download', 16))} Descargar copia</button>
@@ -47,6 +60,8 @@ export class AjustesController extends Controller {
     this.view = new AjustesView(container).bind({
       general: () => this.general(),
       limites: () => this.limites(),
+      umbrales: (id) => this.umbrales(id),
+      'umb-planta': (id) => { this.umbPlanta = id; this.pintar(this.config); },
       'planta-nueva': () => this.planta(),
       'planta-editar': (id) => this.planta(id),
       'planta-borrar': (id) => this.borrarPlanta(id),
@@ -61,7 +76,7 @@ export class AjustesController extends Controller {
 
   pintar(config) {
     this.config = config;
-    this.view.render({ config, plantas: ConfigModel.plantas(config), limites: ConfigModel.limites(config), demo: this.ctx.demo });
+    this.view.render({ config, plantas: ConfigModel.plantas(config), limites: ConfigModel.limites(config), demo: this.ctx.demo, umbPlanta: this.umbPlanta });
   }
 
   async general() {
@@ -87,6 +102,58 @@ export class AjustesController extends Controller {
       ]),
     });
     if (d) await this.run(() => this.model.guardarLimites(d, this.session.firma()), 'Límites actualizados.');
+  }
+
+  /* ── Umbrales de alerta ───────────────────────────────────────── */
+  umbrales(plantaId) {
+    const plantas = ConfigModel.plantas(this.config);
+    const pl = plantas.find((p) => p.id === plantaId) || plantas[0];
+    const umb = umbralesDe(this.config, pl.id);
+    const inp = (name, v) => `<input class="input mono" inputmode="decimal" name="${name}" value="${v ?? ''}" style="width:78px">`;
+    const celdas = (u, c) => (u.tipo === 'rango'
+      ? `<span class="umb-in">fuera de ${inp(`${u.id}_${c}0`, u[c][0])} – ${inp(`${u.id}_${c}1`, u[c][1])}</span>`
+      : `<span class="umb-in">${u.tipo === 'max' ? '&gt;' : '&lt;'} ${inp(`${u.id}_${c}`, u[c])}</span>`);
+    const m = this.ctx.modal.open({
+      titulo: `Umbrales de alerta · ${pl.nombre}`, subtitulo: 'Valores en las unidades indicadas. Desmarca un parámetro para no avisar por él.', ancho: 860,
+      body: `<form novalidate><div class="table-wrap"><table class="t umb-t"><thead><tr><th>Parámetro</th><th class="umb-a">Aviso amarillo</th><th class="umb-r">Alarma roja</th><th>Activo</th></tr></thead><tbody>
+        ${GRUPOS_UMBRAL.map((g) => `<tr class="umb-g"><td colspan="4">${e(g.t)}</td></tr>` + UMBRALES.filter((d) => d.g === g.k).map((d) => { const u = umb[d.id];
+          return `<tr><td>${e(u.t)} <span class="muted">${e(u.u)}</span></td><td class="umb-a">${celdas(u, 'a')}</td><td class="umb-r">${celdas(u, 'r')}</td><td><input type="checkbox" name="${u.id}_on" ${u.activo ? 'checked' : ''}></td></tr>`; }).join('')).join('')}
+      </tbody></table></div><div class="form-err" hidden></div></form>`,
+      acciones: `<button class="btn btn-ghost" type="button" data-def>${icon('refresh', 15)} Valores por defecto</button><span style="flex:1"></span>
+        <button class="btn btn-ghost" type="button" data-cancel>Cancelar</button><button class="btn btn-primary" type="button" data-ok>${icon('check', 16)} Guardar</button>`,
+    });
+    const f = m.el.querySelector('form');
+    const nv = (name) => { const x = f.elements[name]?.value.trim().replace(',', '.'); return x === '' || x == null ? NaN : Number(x); };
+    m.el.querySelector('[data-cancel]').addEventListener('click', () => m.close());
+    m.el.querySelector('[data-def]').addEventListener('click', async () => {
+      m.close();
+      if (await this.ctx.modal.confirm(`¿Volver a los umbrales por defecto en «${pl.nombre}»?`, { ok: 'Restablecer' })) {
+        await this.run(() => this.model.guardarUmbrales(pl.id, {}, this.session.firma()), 'Umbrales por defecto restablecidos.');
+      }
+    });
+    m.el.querySelector('[data-ok]').addEventListener('click', async () => {
+      const out = {};
+      const errores = [];
+      UMBRALES.forEach((d) => {
+        const activo = f.elements[`${d.id}_on`].checked;
+        let a, r;
+        if (d.tipo === 'rango') {
+          a = [nv(`${d.id}_a0`), nv(`${d.id}_a1`)]; r = [nv(`${d.id}_r0`), nv(`${d.id}_r1`)];
+          if ([...a, ...r].some(Number.isNaN)) errores.push(`${d.t}: faltan valores`);
+          else if (!(r[0] <= a[0] && a[0] < a[1] && a[1] <= r[1])) errores.push(`${d.t}: el rango rojo debe contener al amarillo`);
+        } else {
+          a = nv(`${d.id}_a`); r = nv(`${d.id}_r`);
+          if (Number.isNaN(a) || Number.isNaN(r)) errores.push(`${d.t}: faltan valores`);
+          else if (d.tipo === 'max' ? a > r : a < r) errores.push(`${d.t}: el aviso amarillo debe saltar antes que la alarma roja`);
+        }
+        const igual = JSON.stringify(a) === JSON.stringify(d.a) && JSON.stringify(r) === JSON.stringify(d.r) && activo;
+        if (!igual) out[d.id] = { a, r, activo };
+      });
+      const err = f.querySelector('.form-err');
+      if (errores.length) { err.innerHTML = errores.map(e).join('<br>'); err.hidden = false; return; }
+      m.close();
+      await this.run(() => this.model.guardarUmbrales(pl.id, out, this.session.firma()), `Umbrales de «${pl.nombre}» guardados.`);
+    });
   }
 
   async planta(id) {
