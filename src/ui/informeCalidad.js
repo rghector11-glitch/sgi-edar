@@ -1,3 +1,4 @@
+import { nivel as nivelBase } from '../config/umbrales.js';
 import { graficaImagen } from './graficaInforme.js';
 import { imprimirHtml } from './informeReactor.js';
 import { rellenarHuecos } from '../utils/series.js';
@@ -44,8 +45,12 @@ export function imprimirInformeCalidad({ instalacion, planta, params, limites, i
     const hay = sal.some((v) => v) && asc.length > 1;
     return {
       p, c, mediaEnt, maxSal, minRend, nInc,
-      imgConc: hay ? graficaImagen({ labels, serie: rellenarHuecos(sal), color: C.conc, unidad: p.unidad, dec: p.decimales, malo: (v) => v > p.limite, yMax: p.limite * 1.3, limite: { value: p.limite, label: `Límite ${num(p.limite, p.decimales)}` } }) : null,
-      imgRend: rend.data.some((v) => v != null) && asc.length > 1 ? graficaImagen({ labels, serie: rend, color: C.rend, unidad: '%', dec: 1, malo: (v) => v < p.reduccionMin, yMin: Math.floor(Math.max(0, Math.min(p.reduccionMin - 15, ...rend.data.filter((v) => v != null)) - 5) / 5) * 5, limite: { value: p.reduccionMin, label: `Mínimo ${num(p.reduccionMin, 0)} %` } }) : null,
+      imgConc: hay ? graficaImagen({ labels, serie: rellenarHuecos(sal), color: C.conc, unidad: p.unidad, dec: p.decimales,
+        nivel: (v) => (v > p.limite ? 'bad' : nivelUmb(p.umb, v)), lineas: lineasUmb(p.umb, p.decimales, p.limite),
+        yMax: Math.max(p.limite * 1.3, p.umb?.activo ? p.umb.r * 1.1 : 0), limite: { value: p.limite, label: `Límite ${num(p.limite, p.decimales)}` } }) : null,
+      imgRend: rend.data.some((v) => v != null) && asc.length > 1 ? graficaImagen({ labels, serie: rend, color: C.rend, unidad: '%', dec: 1,
+        nivel: (v) => (v < p.reduccionMin ? 'bad' : nivelUmb(p.umbRend, v)), lineas: lineasUmb(p.umbRend, 0, p.reduccionMin, ' %'),
+        yMin: Math.floor(Math.max(0, Math.min(p.reduccionMin - 15, p.umbRend?.activo ? p.umbRend.r - 5 : 100, ...rend.data.filter((v) => v != null)) - 5) / 5) * 5, limite: { value: p.reduccionMin, label: `Mínimo ${num(p.reduccionMin, 0)} %` } }) : null,
     };
   });
 
@@ -112,7 +117,7 @@ export function imprimirInformeCalidad({ instalacion, planta, params, limites, i
       <div><p>Rendimiento de eliminación (%)</p>${imgRend ? `<img src="${imgRend}" alt="">` : '<div class="vacio">Sin entrada y salida el mismo día</div>'}</div>
     </div>
   </div>`).join('')}
-  <p class="ley">Línea continua y puntos: dato medido · línea discontinua: día sin dato o a 0 (valor aproximado entre dos medidas) · línea roja: límite de vertido o rendimiento mínimo · punto rojo: fuera de límite.</p>
+  <p class="ley">Línea continua y puntos: dato medido · línea discontinua: día sin dato o a 0 (valor aproximado entre dos medidas) · línea roja: límite de vertido o rendimiento mínimo · líneas naranja y granate: umbral de aviso y de alarma de la línea · punto ámbar: aviso · punto rojo: alarma o incumplimiento · punto rojo: fuera de límite.</p>
 
   <h2>Incumplimientos del periodo</h2>
   ${incumplimientos.length ? `<table><thead><tr><th>Fecha</th><th>Parámetro</th><th>Entrada</th><th>Salida</th><th>Límite</th><th>Rendimiento</th><th>Exigido</th></tr></thead><tbody>
@@ -122,4 +127,14 @@ export function imprimirInformeCalidad({ instalacion, planta, params, limites, i
   <div class="firmas"><div>Elaborado por: ${e(autor || '')}</div><div>Revisado / aprobado por:</div></div>
   <footer><span>${e(instalacion || '')} · ${e(planta)} · Control de calidad</span><span>${ahora}</span></footer>`;
   imprimirHtml(html, `Informe de calidad — ${planta}`);
+}
+
+/** Nivel según el umbral de la línea (solo aviso/alarma; 'ok' → null). */
+function nivelUmb(u, v) { const n = u ? nivelBase(u, v) : null; return n === 'ok' ? null : n; }
+/** Líneas de aviso (naranja) y alarma (granate) de un umbral 'max' o 'min'; se omite la que coincide con el límite legal. */
+function lineasUmb(u, dec, legal, suf = '') {
+  if (!u?.activo || u.tipo === 'rango') return [];
+  const out = [{ value: u.a, label: `Aviso ${num(u.a, dec)}${suf}`, color: '#c77700', abajo: true }];
+  if (u.r !== legal) out.push({ value: u.r, label: `Alarma ${num(u.r, dec)}${suf}`, color: '#8f1d2c', abajo: u.tipo === 'min' });
+  return out;
 }

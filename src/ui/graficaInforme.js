@@ -8,17 +8,20 @@ import { num } from '../utils/format.js';
  *  - limite: { value, label } línea roja · banda: { min, max, label } rango de referencia en verde
  *  - malo(v): pinta en rojo los puntos que no cumplen
  */
-const C = { tinta: '#46566b', rejilla: '#e4e9f0', rojo: '#d6363d', verde: '#23955a' };
+const C = { tinta: '#46566b', rejilla: '#e4e9f0', rojo: '#d6363d', verde: '#23955a', ambar: '#c77700' };
 
-export function graficaImagen({ labels, serie, color, unidad, dec = 0, limite, banda, malo = () => false, yMin, yMax, ancho = 760, alto = 430 }) {
+export function graficaImagen({ labels, serie, color, unidad, dec = 0, limite, banda, malo = () => false, nivel, lineas = [], yMin, yMax, ancho = 760, alto = 430 }) {
   const { data, estimado } = serie;
+  // nivel(v) → 'warn' | 'bad' | null: colorea cada punto (ámbar aviso, rojo alarma); si no, se usa malo(v)
+  const niv = nivel || ((v) => (malo(v) ? 'bad' : null));
+  const colPunto = (v) => { const n = v == null ? null : niv(v); return n === 'bad' ? C.rojo : n === 'warn' ? C.ambar : color; };
   const canvas = document.createElement('canvas');
   canvas.width = ancho; canvas.height = alto;
   const datasets = [{
     data, borderColor: color, backgroundColor: color + '1a', fill: !banda, spanGaps: true, borderWidth: 3, tension: 0.3,
-    pointRadius: data.map((v, i) => (estimado[i] || v == null ? 0 : malo(v) ? 6.5 : 3.5)),
-    pointBackgroundColor: data.map((v) => (v != null && malo(v) ? C.rojo : color)),
-    pointBorderColor: data.map((v) => (v != null && malo(v) ? C.rojo : color)),
+    pointRadius: data.map((v, i) => (estimado[i] || v == null ? 0 : niv(v) ? 6.5 : 3.5)),
+    pointBackgroundColor: data.map(colPunto),
+    pointBorderColor: data.map(colPunto),
     segment: {
       borderDash: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? [8, 7] : undefined),
       borderColor: (c) => (estimado[c.p0DataIndex] || estimado[c.p1DataIndex] ? color + '99' : undefined),
@@ -42,14 +45,14 @@ export function graficaImagen({ labels, serie, color, unidad, dec = 0, limite, b
         x: { grid: { display: false }, border: { color: C.rejilla }, ticks: { color: C.tinta, maxTicksLimit: 6, maxRotation: 0, font: { size: 19 } } },
         y: {
           beginAtZero: yMin == null && !banda, min: yMin ?? undefined, max: unidad === '%' ? 100 : undefined,
-          suggestedMin: banda ? Math.min(banda.min, ...vistos) * 0.9 : undefined,
-          suggestedMax: yMax ?? (banda ? Math.max(banda.max, ...vistos) * 1.05 : undefined),
+          suggestedMin: banda ? Math.min(banda.min, ...lineas.map((l) => l.value), ...vistos) * 0.9 : undefined,
+          suggestedMax: yMax ?? (banda || lineas.length ? Math.max(banda?.max ?? 0, ...lineas.map((l) => l.value), ...vistos) * 1.05 : undefined),
           grid: { color: C.rejilla }, border: { display: false },
           ticks: { color: C.tinta, font: { size: 19 }, maxTicksLimit: 6, callback: (v) => num(v, unidad === '%' ? 0 : dec > 1 ? Math.min(dec, 2) : dec) },
           title: { display: true, text: unidad, color: C.tinta, font: { size: 18 } },
         },
       },
-      plugins: { legend: { display: false }, tooltip: { enabled: false }, limite: limite ? { value: limite.value, label: limite.label, escala: 1.7 } : false },
+      plugins: { legend: { display: false }, tooltip: { enabled: false }, limite: limite || lineas.length ? { value: limite?.value, label: limite?.label, lineas, escala: 1.7 } : false },
     },
   });
   const url = canvas.toDataURL('image/png');

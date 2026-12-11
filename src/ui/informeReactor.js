@@ -1,6 +1,6 @@
 import { escapeHtml as e, num, fechaCorta } from '../utils/format.js';
 import { METRICAS } from '../views/ReactorView.js';
-import { consejoPurga, RANGOS, rangoEdad, rangoDe } from '../models/reactor/calculos.js';
+import { consejoPurga, RANGOS, rangoEdad, rangoDe, estadoRango } from '../models/reactor/calculos.js';
 import { graficaImagen } from './graficaInforme.js';
 import { rellenarHuecos } from '../utils/series.js';
 
@@ -42,10 +42,11 @@ export function imprimirInformeReactor({ linea, inst, lista, res, idx, instalaci
     const rg = rangoDe(k, inst);
     const serie = rellenarHuecos(res.map((r) => r[k]));
     const hay = serie.data.some((v) => v != null) && lista.length > 1;
-    const fuera = rg ? (v) => v < rg.min || v > rg.max : () => false;
+    const nivelR = (v) => { const e = rg ? estadoRango(v, rg) : null; return e === 'ok' ? null : e; };
+    const lineasR = rg?.rmin != null ? [{ value: rg.rmin, label: `Alarma < ${num(rg.rmin, m.dec)}`, color: '#8f1d2c', abajo: true }, { value: rg.rmax, label: `Alarma > ${num(rg.rmax, m.dec)}`, color: '#8f1d2c' }] : [];
     return {
       m, rg,
-      img: hay ? graficaImagen({ labels, serie, color, unidad: m.u, dec: m.dec, banda: rg ? { min: rg.min, max: rg.max } : null, malo: fuera }) : null,
+      img: hay ? graficaImagen({ labels, serie, color, unidad: m.u, dec: m.dec, banda: rg ? { min: rg.min, max: rg.max } : null, nivel: nivelR, lineas: lineasR }) : null,
     };
   });
   const html = `<style>
@@ -85,7 +86,7 @@ export function imprimirInformeReactor({ linea, inst, lista, res, idx, instalaci
   ${consejo ? `<div class="box">${e(consejo.texto)}</div>` : ''}
   <h2>Evolución del periodo</h2>
   <div class="grs">${graficas.map(({ m, rg, img }) => `<div class="gr"><p>${e(m.t)} (${e(m.u)})${rg ? `<small>referencia ${e(rg.txt)}</small>` : ''}</p>${img ? `<img src="${img}" alt="">` : '<div class="vacio">Sin datos suficientes</div>'}</div>`).join('')}</div>
-  <p class="ley">Línea continua y puntos: dato del día · discontinua: día sin dato (aproximado) · franja verde: rango de referencia · punto rojo: fuera de rango.</p>
+  <p class="ley">Línea continua y puntos: dato del día · discontinua: día sin dato (aproximado) · franja verde: rango sin aviso · líneas granates: límites de alarma roja · punto ámbar: aviso · punto rojo: alarma.</p>
   <h2>Resultados por día</h2>
   <table><thead><tr><th>Fecha</th><th>Q m³/d</th><th>SS reactor</th><th>SS recirc.</th><th>Purga m³/d</th><th>Edad d</th><th>F/M</th><th>Cv</th><th>IR %</th><th>IVF</th></tr></thead><tbody>
   ${lista.map((d, i) => `<tr><td>${fechaCorta(d.fecha)}</td><td>${num(d.d.q)}</td><td>${num(d.d.ssr)}</td><td>${num(d.d.ssrec)}</td><td>${num(d.d.qPur)}</td><td>${num(res[i].edad, 1)}</td><td>${num(res[i].fm, 3)}</td><td>${num(res[i].cv, 2)}</td><td>${num(res[i].ir)}</td><td>${num(res[i].ivf)}</td></tr>`).join('')}

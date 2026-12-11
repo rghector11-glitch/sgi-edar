@@ -5,6 +5,7 @@ export default {
     if (!opts) return;
     // Línea de aviso amarillo (umbral interno de la línea), si se indica
     if (opts.aviso?.value != null) linea(chart, { ...opts.aviso, escala: opts.escala }, '#c77700', true);
+    (opts.lineas || []).forEach((l) => { if (l?.value != null) linea(chart, { ...l, escala: opts.escala }, l.color || '#c77700', !!l.abajo); });
     if (opts.value === undefined || opts.value === null) return;
     linea(chart, opts, '#d6363d');
   },
