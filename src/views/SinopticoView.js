@@ -56,6 +56,10 @@ export class SinopticoView extends View {
     const P = Object.fromEntries((C?.params || []).map((p) => [p.id, p]));
     const sal = (id, label, dec) => { const p = P[id]; return { label, v: p?.salida ?? null, u: p?.unidad || 'mg/L', n: p ? nivelCal(p.estado) : null, dec: dec ?? p?.decimales ?? 0, rend: p?.rendimiento, nr: p?.alertaRend }; };
     const salidas = [sal('dbo5', 'DBO₅'), sal('dqo', 'DQO'), sal('sst', 'SS'), sal('nt', 'N total', 1), sal('pt', 'P total', 2)];
+    const extraN = (k) => (C?.extra?.[k] == null || C.extra[k] === '' ? null : Number(C.extra[k]));
+    const fichasSalida = [...salidas,
+      { label: 'pH', v: extraN('ph'), u: '', n: C?.nivelExtra?.ph, dec: 1 },
+      { label: 'Turbidez', v: extraN('turb'), u: 'NTU', n: C?.nivelExtra?.turb, dec: 1 }];
     const estCal = C ? nivelCal(C.estado) : null;
     const resumen = [
       { t: 'Vertido', v: C ? ESTADOS[C.estado]?.texto || '—' : 'Sin analítica', n: estCal, sub: C ? `Analítica del ${fechaCorta(C.fecha)}${atrasado(C.fecha) ? ' · la última hasta esa fecha' : ''}` : '' },
@@ -128,14 +132,11 @@ export class SinopticoView extends View {
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Recirculación externa</title>${ficha(560, 430, 150, 'Recirculación', R?.ir, '% de Q', RE.ir, 0)}</g>
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Purga de fangos</title>${ficha(620, 482, 150, 'Purga', R?.qPur, 'm³/d', null, 0)}</g>
 
-      <!-- 5 · Salida / vertido -->
-      <g class="sn-et" data-ir="/analiticas" tabindex="0"><title>Vertido · ver Control de calidad</title>
-        <rect class="sn-caja ${lv(estCal)}" x="935" y="70" width="245" height="320" rx="14"/>
-        <text class="sn-t" x="1057" y="96">Vertido</text>
-        ${salidas.map((s, k) => ficha(947, 108 + k * 52, 108, s.label, s.v, s.u, s.n, s.dec)
-          + `<text class="sn-rend ${lv(s.nr === 'ok' ? 'ok' : s.nr)}" x="1066" y="${138 + k * 52}">${s.rend == null ? '' : 'rend. ' + num(s.rend, 1) + ' %'}</text>`).join('')}
-        ${C?.extra?.ph != null ? `<text class="sn-ext ${lv(C.nivelExtra.ph)}" x="1066" y="${108 + 5 * 52 + 4}">pH ${num(Number(C.extra.ph), 1)}</text>` : ''}
-        ${C?.extra?.turb != null ? `<text class="sn-ext ${lv(C.nivelExtra.turb)}" x="1066" y="${108 + 5 * 52 + 22}">Turbidez ${num(Number(C.extra.turb), 1)} NTU</text>` : ''}
+      <!-- 5 · Arqueta de salida -->
+      <g class="sn-et" data-ir="/analiticas" tabindex="0"><title>Arqueta de salida · ver Control de calidad</title>
+        <rect class="sn-caja ${lv(estCal)}" x="935" y="80" width="245" height="262" rx="14"/>
+        <text class="sn-t" x="1057" y="106">Arqueta de salida</text>
+        ${fichasSalida.map((s, k) => ficha(947 + (k % 2) * 116, 118 + Math.floor(k / 2) * 54, 108, s.label, s.v, s.u, s.n, s.dec)).join('')}
       </g>
 
       <!-- 6 · Línea de fangos -->
