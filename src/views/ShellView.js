@@ -1,5 +1,6 @@
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
+import { GRUPOS_AVISO } from '../models/avisos.js';
 import { iniciales } from '../utils/format.js';
 
 /** Estructura fija de la aplicación: menú lateral, barra superior y zona de contenido. */
@@ -28,6 +29,7 @@ export class ShellView extends View {
             <div><div class="crumb" data-crumb></div><h1 data-title></h1></div>
             <div class="spacer"></div>
             <span class="net" data-net hidden>${raw(icon('wave', 14))} Sin conexión · se sincronizará</span>
+            <button class="icon-btn bell-btn" data-act="avisos" aria-label="Avisos" title="Avisos">${raw(icon('bell', 20))}<span class="bell-n" data-bell hidden></span></button>
             <button class="user-btn" data-act="user-menu" aria-haspopup="true">
               <span class="avatar r-${user.rol}">${iniciales(user.nombre)}</span>
               <span class="who"><b>${user.nombre}</b><span>${user.rolNombre}</span></span>
@@ -39,6 +41,7 @@ export class ShellView extends View {
 
     this.on('click', '[data-act]', (e, el) => {
       const a = el.dataset.act;
+      if (a === 'avisos') { e.stopPropagation(); this.fire('avisos'); return; }
       if (a === 'open-nav') this.toggleNav(true);
       else if (a === 'close-nav') this.toggleNav(false);
       else if (a === 'user-menu') { e.stopPropagation(); this.toggleUserMenu(user); }
@@ -66,6 +69,46 @@ export class ShellView extends View {
     el.hidden = !n;
     el.textContent = n > 99 ? '99+' : n;
     el.classList.toggle('soft', soft);
+  }
+
+  /** Contador de la campana: rojo si hay algún aviso urgente. */
+  setAvisos(lista) {
+    this._avisos = lista;
+    const el = this.$('[data-bell]');
+    if (!el) return;
+    const n = lista.length, rojos = lista.filter((a) => a.nivel === 'bad').length;
+    el.hidden = !n;
+    el.textContent = n > 99 ? '99+' : n;
+    el.classList.toggle('warn', !rojos);
+    if (this.$('.avisos-pop')) this.pintarAvisos(this.$('.avisos-pop'), lista);
+  }
+
+  toggleAvisos(lista) {
+    const old = this.$('.avisos-pop');
+    if (old) { old.remove(); return; }
+    this.$('.menu-pop')?.remove();
+    const pop = document.createElement('div');
+    pop.className = 'avisos-pop';
+    this.pintarAvisos(pop, lista);
+    this.$('.main').appendChild(pop);
+    pop.addEventListener('click', (ev) => {
+      const it = ev.target.closest('[data-ruta]');
+      if (it) { pop.remove(); this.fire('aviso-ir', it.dataset.ruta); }
+    });
+    const close = (e) => { if (!pop.contains(e.target) && !e.target.closest('.bell-btn')) { pop.remove(); document.removeEventListener('click', close); } };
+    setTimeout(() => document.addEventListener('click', close));
+  }
+
+  pintarAvisos(pop, lista) {
+    const rojos = lista.filter((a) => a.nivel === 'bad').length;
+    const grupos = Object.entries(GRUPOS_AVISO).map(([k, g]) => ({ k, ...g, items: lista.filter((a) => a.grupo === k) })).filter((g) => g.items.length)
+      .sort((a, b) => (b.items.some((x) => x.nivel === 'bad') - a.items.some((x) => x.nivel === 'bad')));
+    const MAX = 5;
+    pop.innerHTML = `<div class="av-h"><b>Avisos</b><span>${lista.length ? `${rojos ? `<i class="av-dot bad"></i>${rojos} urgente${rojos === 1 ? '' : 's'}` : ''}${rojos && lista.length > rojos ? ' · ' : ''}${lista.length > rojos ? `<i class="av-dot warn"></i>${lista.length - rojos} a vigilar` : ''}` : ''}</span></div>
+      ${!lista.length ? `<div class="av-vacio">${icon('check', 28)}<b>Todo en orden</b><span>No hay nada pendiente que requiera atención.</span></div>` : `<div class="av-body">${grupos.map((g) => `
+        <div class="av-g"><div class="av-gt">${icon(g.icono, 14)} ${g.t} <span>${g.items.length}</span></div>
+        ${g.items.slice(0, MAX).map((a) => `<button class="av-it ${a.nivel}" data-ruta="${this.html`${a.ruta}`}"><i class="av-dot ${a.nivel}"></i><div><b>${this.html`${a.titulo}`}</b><span>${this.html`${a.detalle || ''}`}</span></div>${icon('chevron', 14)}</button>`).join('')}
+        ${g.items.length > MAX ? `<button class="av-mas" data-ruta="${g.items[0].ruta}">Ver los ${g.items.length} en ${g.t.toLowerCase()} →</button>` : ''}</div>`).join('')}</div>`}`;
   }
 
   setPlanta(nombre) { const el = this.$('[data-planta]'); if (el) el.textContent = nombre; }

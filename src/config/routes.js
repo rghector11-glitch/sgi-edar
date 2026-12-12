@@ -1,4 +1,5 @@
 import { PanelController } from '../controllers/PanelController.js';
+import { SinopticoController } from '../controllers/SinopticoController.js';
 import { AnaliticasController } from '../controllers/AnaliticasController.js';
 import { TareasController } from '../controllers/TareasController.js';
 import { NoConformidadesController } from '../controllers/NoConformidadesController.js';
@@ -24,6 +25,7 @@ import { BioHistorialController, BioAnalisisController, BioGuiaController } from
  */
 export const ROUTES = [
   { id: 'panel',      path: '/panel',            controller: PanelController,           permiso: 'panel.ver',          titulo: 'Panel de control',   icono: 'panel',   grupo: 'General' },
+  { id: 'sinoptico',  path: '/sinoptico',        controller: SinopticoController,       permiso: 'panel.ver',          titulo: 'Sinóptico de planta', icono: 'flujo',  grupo: 'General' },
   { id: 'analiticas', path: '/analiticas',       controller: AnaliticasController,      permiso: 'analiticas.ver',     titulo: 'Control de calidad', icono: 'flask',   grupo: 'Calidad' },
   { id: 'reactor',    path: '/reactor',          controller: ReactorController,         permiso: 'reactor.ver',        titulo: 'Reactor biológico',  icono: 'gauge',   grupo: 'Calidad'    },
   { id: 'biologia',   path: '/biologia',         controller: BioHistorialController,    permiso: 'biologia.ver',       titulo: 'Biología del fango', icono: 'microscope', grupo: 'Calidad' },

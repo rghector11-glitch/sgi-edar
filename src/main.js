@@ -3,6 +3,7 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/components.css';
 import './styles/biologia.css';
+import './styles/sinoptico.css';
 import './styles/temas.css';
 import { aplicar as aplicarApariencia, fijarInstalacion } from './ui/apariencia.js';
 

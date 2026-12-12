@@ -30,6 +30,23 @@ const SIM = [
 ];
 
 const rango = (k, inst) => rangoDe(k, inst);
+/**
+ * Barra de zonas: rojo · ámbar · verde · ámbar · rojo, con una marca en el valor.
+ * Si el rango no trae bandas rojas propias, se estiman como en estadoRango (½ del ancho a cada lado).
+ */
+function zonas(v, rg) {
+  if (!rg) return '<div class="rx-zona vacia"></div>';
+  const ancho = rg.max - rg.min || rg.max || 1;
+  const rmin = rg.rmin ?? rg.min - ancho * 0.5;
+  const rmax = rg.rmax ?? rg.max + ancho * 0.5;
+  const pad = (rmax - rmin) * 0.14;
+  const lo = Math.max(rmin >= 0 ? 0 : -Infinity, rmin - pad), hi = rmax + pad;
+  const pct = (x) => Math.max(0, Math.min(100, ((x - lo) / (hi - lo)) * 100));
+  const seg = (a, b, c) => `<i class="${c}" style="left:${pct(a)}%;width:${pct(b) - pct(a)}%"></i>`;
+  const marca = v == null ? '' : `<b class="rx-marca ${estadoRango(v, rg) || ''}" style="left:${pct(v)}%"></b>`;
+  return `<div class="rx-zona" aria-hidden="true">${seg(lo, rmin, 'r')}${seg(rmin, rg.min, 'a')}${seg(rg.min, rg.max, 'v')}${seg(rg.max, rmax, 'a')}${seg(rmax, hi, 'r')}${marca}</div>`;
+}
+
 const tagEstado = (est) => (est ? `<span class="tag ${est} plain" style="height:18px;font-size:10.5px">${est === 'ok' ? 'en rango' : est === 'warn' ? 'aviso' : 'alarma'}</span>` : '');
 
 export class ReactorView extends View {
@@ -102,9 +119,16 @@ export class ReactorView extends View {
       const v = r[m.k];
       const rg = rango(m.k, inst);
       const est = estadoRango(v, rg);
-      const extra = m.k === 'edad' && r.edadDia != null && Math.abs(r.edadDia - r.edad) > 0.5 ? `<br><span class="muted">solo hoy: ${num(r.edadDia, 1)} d</span>` : '';
-      return `<button class="card kpi rx-kpi" data-desglose="${m.k}" title="Ver cómo se calcula"><div class="top"><div class="ico ${est === 'bad' ? 'bad' : est === 'warn' ? 'warn' : ''}">${icon(m.ico, 18)}</div><div class="lbl">${m.t}</div><span class="rx-q">?</span></div>
-        <div class="val">${v == null ? '—' : num(v, m.dec)}<small>${v == null ? '' : m.u}</small></div><div class="sub">${tagEstado(est)} ${rg ? rg.txt : ''}${m.k === 'edad' ? ' · media 7 d' : ''}${extra}</div></button>`;
+      const hoy = m.k === 'edad' && r.edadDia != null && Math.abs(r.edadDia - r.edad) > 0.5 ? r.edadDia : null;
+      const dRg = m.dec > 1 ? m.dec : m.dec === 1 ? 1 : 0;
+      const corto = (x) => Number(x).toLocaleString('es-ES', { maximumFractionDigits: dRg });
+      const objetivo = rg ? `${corto(rg.min)}–${corto(rg.max)} ${m.u.split(/[·/ ]/)[0] === '%' ? '%' : ''}`.trim() : '';
+      const titulo = [m.t, rg?.txt ? `Rango: ${rg.txt} ${m.u}` : '', m.k === 'edad' ? 'Media móvil de 7 días' : '', hoy != null ? `Solo hoy: ${num(hoy, 1)} d` : '', 'Pulsa para ver cómo se calcula'].filter(Boolean).join('\n');
+      return `<button class="card kpi rx-kpi ${est ? 'est-' + est : ''}" data-desglose="${m.k}" title="${e(titulo)}">
+        <div class="top"><div class="ico ${est === 'bad' ? 'bad' : est === 'warn' ? 'warn' : ''}">${icon(m.ico, 18)}</div><div class="lbl">${m.t}</div><span class="rx-q">?</span></div>
+        <div class="val">${v == null ? '—' : num(v, m.dec)}<small>${v == null ? '' : m.u}</small></div>
+        ${zonas(v, rg)}
+        <div class="rx-pie">${tagEstado(est)}<span>${objetivo || (m.k === 'q' ? 'dato del día' : '')}</span></div></button>`;
     }).join('');
   }
 

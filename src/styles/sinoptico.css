@@ -1,0 +1,67 @@
+/* Sinóptico de planta */
+.sn-res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.sn-r { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; border-left: 4px solid var(--line); }
+.sn-r.ok { border-left-color: var(--ok); } .sn-r.warn { border-left-color: var(--warn); } .sn-r.bad { border-left-color: var(--bad); }
+.sn-rt { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); }
+.sn-r b { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.sn-r.warn b { color: var(--warn); } .sn-r.bad b { color: var(--bad); }
+.sn-r small { font-size: 11.5px; color: var(--mute); }
+.sn-leyenda { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--mute); flex-wrap: wrap; }
+.sn-leyenda span { width: 10px; height: 10px; border-radius: 3px; margin-left: 8px; }
+.sn-leyenda .ok { background: var(--ok); } .sn-leyenda .warn { background: var(--warn); } .sn-leyenda .bad { background: var(--bad); } .sn-leyenda .nd { background: var(--line); }
+.sn-wrap { overflow-x: auto; padding-top: 4px; }
+.sn-svg { display: block; width: 100%; min-width: 860px; height: auto; font-family: inherit; }
+
+/* Estructuras */
+.sn-caja { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.sn-caja.ok { stroke: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.sn-caja.warn { stroke: var(--warn); stroke-width: 2; } .sn-caja.bad { stroke: var(--bad); stroke-width: 2; }
+.sn-caja.fango { fill: color-mix(in srgb, #8a6a3d 7%, var(--surface)); }
+.sn-tanque { fill: var(--surface); stroke: color-mix(in srgb, var(--brand-500) 55%, var(--line)); stroke-width: 2.5; }
+.sn-licor { fill: url(#snAgua); }
+.sn-ag1 { stop-color: color-mix(in srgb, #7a5a2e 16%, var(--surface)); }
+.sn-ag2 { stop-color: color-mix(in srgb, #7a5a2e 30%, var(--surface)); }
+.sn-agua-dec { fill: color-mix(in srgb, var(--brand-500) 12%, var(--surface)); }
+.sn-lecho, .sn-fango-n { fill: url(#snFango); }
+.sn-fa1 { stop-color: color-mix(in srgb, #7a5a2e 35%, var(--surface)); }
+.sn-fa2 { stop-color: color-mix(in srgb, #7a5a2e 60%, var(--surface)); }
+.sn-rejas line { stroke: var(--mute); stroke-width: 3; stroke-linecap: round; }
+.sn-t { font-size: 14px; font-weight: 800; fill: var(--ink); text-anchor: middle; }
+.sn-ley { font-size: 12px; fill: var(--mute); }
+.sn-big { font-size: 18px; font-weight: 800; fill: var(--ink); text-anchor: middle; }
+.sn-ext { font-size: 12.5px; font-weight: 700; fill: var(--ink-2, var(--ink)); }
+.sn-svg .sn-ext[x="1105"] { text-anchor: middle; font-weight: 600; fill: var(--mute); }
+.sn-rend { font-size: 12px; font-weight: 600; fill: var(--mute); }
+.sn-rend.warn, .sn-ext.warn { fill: var(--warn); } .sn-rend.bad, .sn-ext.bad { fill: var(--bad); }
+
+/* Tuberías y flujo animado */
+.sn-tubo { fill: none; stroke: color-mix(in srgb, var(--brand-500) 22%, var(--line)); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.sn-tubo.f { stroke: color-mix(in srgb, #7a5a2e 22%, var(--line)); }
+.sn-flujo { fill: none; stroke: var(--brand-500); stroke-width: 3; stroke-dasharray: 8 10; stroke-linecap: round; animation: snFlujo 1.2s linear infinite; }
+.sn-flujo.f { stroke: #9a7442; }
+.sn-mk { fill: var(--brand-500); } .sn-mkf { fill: #9a7442; }
+@keyframes snFlujo { to { stroke-dashoffset: -18; } }
+.sn-burbujas circle { fill: color-mix(in srgb, #fff 70%, transparent); animation: snBurbuja 3s ease-in infinite; }
+@keyframes snBurbuja { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-40px); opacity: 0; } }
+
+/* Fichas de valor */
+.sn-f rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.3; }
+.sn-f .l { font-size: 10.5px; font-weight: 600; fill: var(--mute); }
+.sn-f .v { font-size: 17px; font-weight: 800; fill: var(--ink); }
+.sn-f .u { font-size: 10.5px; font-weight: 600; fill: var(--mute); }
+.sn-f .dot { fill: var(--line); }
+.sn-f.ok rect { fill: color-mix(in srgb, var(--ok) 9%, var(--surface)); stroke: color-mix(in srgb, var(--ok) 50%, var(--line)); } .sn-f.ok .dot { fill: var(--ok); }
+.sn-f.warn rect { fill: color-mix(in srgb, var(--warn) 13%, var(--surface)); stroke: var(--warn); } .sn-f.warn .dot { fill: var(--warn); } .sn-f.warn .v { fill: var(--warn); }
+.sn-f.bad rect { fill: color-mix(in srgb, var(--bad) 12%, var(--surface)); stroke: var(--bad); } .sn-f.bad .dot { fill: var(--bad); } .sn-f.bad .v { fill: var(--bad); }
+.sn-f.bad .dot { animation: snLatido 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes snLatido { 50% { transform: scale(1.6); opacity: .6; } }
+
+/* Etapas clicables */
+.sn-et[data-ir] { cursor: pointer; outline: none; }
+.sn-et[data-ir]:hover .sn-caja, .sn-et[data-ir]:hover .sn-tanque, .sn-et[data-ir]:focus-visible .sn-caja, .sn-et[data-ir]:focus-visible .sn-tanque { stroke: var(--brand-600); stroke-width: 3; }
+.sn-et[data-ir]:hover .sn-f rect { filter: drop-shadow(0 2px 4px rgba(0,0,0,.12)); }
+
+@media (max-width: 900px) { .sn-res { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .sn-flujo, .sn-burbujas circle, .sn-f.bad .dot { animation: none; } }
+.sn-desliza { display: none; margin: 0 16px; font-size: 12px; color: var(--mute); }
+@media (max-width: 900px) { .sn-desliza { display: block; } }

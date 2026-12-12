@@ -9,6 +9,9 @@ import { ConfigModel } from '../models/ConfigModel.js';
 import { CalibracionModel } from '../models/CalibracionModel.js';
 import { InventarioModel } from '../models/InventarioModel.js';
 import { ColectoresModel } from '../models/ColectoresModel.js';
+import { AnaliticaModel } from '../models/AnaliticaModel.js';
+import { evaluarAnalitica } from '../models/calidad.js';
+import { construirAvisos, GRUPOS_AVISO } from '../models/avisos.js';
 import { OPCIONES, aplicar, efectiva, propia, guardarPropia, fijarInstalacion } from '../ui/apariencia.js';
 import { icon } from '../ui/icons.js';
 import { vigilarInactividad } from '../ui/inactividad.js';
@@ -23,6 +26,8 @@ export class ShellController extends Controller {
 
     this.view = new ShellView(container).bind({
       logout: () => this.ctx.logout(),
+      avisos: () => this.view.toggleAvisos(this.listaAvisos || []),
+      'aviso-ir': (ruta) => this.ctx.router.go(ruta),
       password: () => this.cambiarPassword(),
       apariencia: () => this.apariencia(),
       modo: () => { const oscuro = document.documentElement.dataset.modo === 'oscuro'; guardarPropia({ ...(propia() || efectiva()), modo: oscuro ? 'claro' : 'oscuro' }); this.repintar(); },
@@ -51,6 +56,7 @@ export class ShellController extends Controller {
       fijarInstalacion(c.apariencia);
       if ((c.seguridad?.inactividadMin ?? 30) !== this.minInactividad) this.iniciarInactividad();
       if (JSON.stringify(efectiva()) !== antes) this.repintar();
+      this.vigilarCalidad(c);
     });
     this._onAp = () => this.repintar();
     window.addEventListener('sgi-apariencia', this._onAp);
@@ -63,23 +69,31 @@ export class ShellController extends Controller {
       this.view.setCount('tareas', tareas.pendientes(uid).length, !tareas.vencidas(uid).length);
     });
     tareas.watchTodas();
-    const nc = this.use(new NoConformidadModel(this.ctx.db));
-    nc.on('change', () => this.view.setCount('nc', nc.abiertas().length));
-    nc.watchTodas();
+    this.fuentes = { tareas, uid: session.rol === 'operador' ? session.uid : null };
+    tareas.on('change', () => this.avisos());
+    if (session.can('nc.ver')) {
+      const nc = this.use(new NoConformidadModel(this.ctx.db));
+      nc.on('change', () => { this.view.setCount('nc', nc.abiertas().length); this.avisos(); });
+      nc.watchTodas();
+      this.fuentes.nc = nc;
+    }
     if (session.can('calibraciones.ver')) {
       const cal = this.use(new CalibracionModel(this.ctx.db));
-      cal.on('change', () => this.view.setCount('calibraciones', cal.pendientesYa()));
+      cal.on('change', () => { this.view.setCount('calibraciones', cal.pendientesYa()); this.avisos(); });
       cal.watchTodo();
+      this.fuentes.calibraciones = cal;
     }
     if (session.can('inventario.ver')) {
       const inv = this.use(new InventarioModel(this.ctx.db));
-      inv.on('change', () => this.view.setCount('inventario', inv.alertas()));
+      inv.on('change', () => { this.view.setCount('inventario', inv.alertas()); this.avisos(); });
       inv.watchTodo({ conMovimientos: false });
+      this.fuentes.inventario = inv;
     }
     if (session.can('colectores.ver')) {
       const col = this.use(new ColectoresModel(this.ctx.db));
-      col.on('change', () => this.view.setCount('colectores', col.averias()));
+      col.on('change', () => { this.view.setCount('colectores', col.averias()); this.avisos(); });
       col.watchTodo();
+      this.fuentes.colectores = col;
     }
 
     this.offRoute = bus.on('route', ({ path, route }) => this.view.setActive(path, route.titulo, route.grupo));
@@ -102,6 +116,40 @@ export class ShellController extends Controller {
         try { sessionStorage.setItem('sgi-motivo-salida', 'inactividad'); } catch { /* privado */ }
         await this.ctx.logout();
       },
+    });
+  }
+
+  /** Última analítica de cada línea, para los avisos de calidad del efluente. */
+  vigilarCalidad(config) {
+    if (!this.session.can('analiticas.ver')) return;
+    const plantas = ConfigModel.plantas(config);
+    const clave = plantas.map((p) => p.id).join('|');
+    if (clave !== this._clavePlantas) {
+      (this._calidad || []).forEach((x) => x.model.stop());
+      this._calidad = plantas.map((planta) => {
+        const model = new AnaliticaModel(this.ctx.db);
+        model.on('change', () => this.avisos());
+        model.watchUltimas(planta.id, 1);
+        return { planta, model };
+      });
+      this._clavePlantas = clave;
+    }
+    this.avisos();
+  }
+
+  /** Recalcula los avisos (agrupa los cambios que llegan seguidos). */
+  avisos() {
+    if (this._avisoPend || !this.fuentes) return;
+    this._avisoPend = true;
+    queueMicrotask(() => {
+      this._avisoPend = false;
+      const config = this.session.config;
+      const calidad = (this._calidad || []).map(({ planta, model }) => {
+        const a = model.ultima;
+        return { planta, analitica: a, ev: a ? evaluarAnalitica(a, ConfigModel.limites(config, planta.id)) : null };
+      });
+      this.listaAvisos = construirAvisos({ ...this.fuentes, calidad });
+      this.view.setAvisos(this.listaAvisos);
     });
   }
 
@@ -166,6 +214,7 @@ export class ShellController extends Controller {
     this.pararInactividad?.();
     window.removeEventListener('sgi-apariencia', this._onAp);
     this.offRoute?.();
+    (this._calidad || []).forEach((x) => x.model.stop());
     this.router?.stop();
     super.destroy();
   }
