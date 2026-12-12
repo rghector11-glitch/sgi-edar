@@ -30,16 +30,16 @@ export class ReactorModel extends Model {
    * Días del periodo con los datos del reactor ya unidos (más antiguo primero).
    * Cada día: { fecha, d:{q,qSal,qRec,qPur,ssr,…}, dboDe?:fecha }
    */
-  async periodo(linea, dias = 60) {
-    const hasta = isoDate();
-    const desde = isoDate(new Date(Date.now() - (dias + DIAS_DBO) * 864e5));
+  async periodo(linea, dias = 60, hasta = isoDate()) {
+    const fin = new Date(hasta + 'T12:00:00').getTime();
+    const desde = isoDate(new Date(fin - (dias + DIAS_DBO) * 864e5));
     const q = { where: [['planta', '==', linea], ['fecha', '>=', desde], ['fecha', '<=', hasta]], orderBy: ['fecha', 'desc'] };
     const [ex, an] = await Promise.all([this.db.query('explotacion', q), this.db.query('analiticas', q)]);
     const porFecha = {};
     ex.forEach((e) => ((porFecha[e.fecha] ||= {}).ex = e));
     an.forEach((a) => ((porFecha[a.fecha] ||= {}).an = a));
     const fechas = Object.keys(porFecha).sort();
-    const corte = isoDate(new Date(Date.now() - dias * 864e5));
+    const corte = isoDate(new Date(fin - dias * 864e5));
 
     const out = [];
     let ultDbo = null;

@@ -17,25 +17,30 @@ export class SinopticoController extends Controller {
     this.lineas = ConfigModel.plantas(this.session.config);
     this.linea = params?.query?.linea || this.lineas[0]?.id;
     this.model = new ReactorModel(this.ctx.db);
+    this.fecha = params?.query?.fecha && params.query.fecha <= isoDate() ? params.query.fecha : isoDate();
+    this.elegida = !!params?.query?.fecha; // los avisos de «dato anterior» solo si se eligió una fecha
     this.view = new SinopticoView(container).bind({
       linea: (id) => { this.linea = id; this.cargar(); },
+      fecha: (f) => { this.elegida = true; this.fecha = f && f <= isoDate() ? f : isoDate(); this.cargar(); },
+      dia: (n) => { this.elegida = true; const d = new Date(this.fecha + 'T12:00:00'); d.setDate(d.getDate() + n); this.fecha = isoDate(d) > isoDate() ? isoDate() : isoDate(d); this.cargar(); },
       ir: (ruta) => this.ctx.router.go(ruta),
     });
-    this.view.render({ lineas: this.lineas, linea: this.linea });
+    this.view.render({ lineas: this.lineas, linea: this.linea, fecha: this.fecha, hoy: isoDate() });
     await this.cargar();
   }
 
   async cargar() {
-    const linea = this.linea;
+    const linea = this.linea, fecha = this.fecha;
     const config = this.session.config;
     const umb = umbralesDe(config, linea);
-    const hasta = isoDate();
+    const hasta = fecha;
+    this.view.setFecha(fecha, isoDate());
     const q = { where: [['planta', '==', linea], ['fecha', '<=', hasta]], orderBy: ['fecha', 'desc'], limit: 20 };
     const [inst, lista, analiticas, explot] = await Promise.all([
-      this.model.parametros(linea), this.model.periodo(linea, 30),
+      this.model.parametros(linea), this.model.periodo(linea, 30, hasta),
       this.ctx.db.query('analiticas', q), this.ctx.db.query('explotacion', { ...q, limit: 60 }),
     ]);
-    if (linea !== this.linea) return; // se cambió de línea mientras cargaba
+    if (linea !== this.linea || fecha !== this.fecha) return; // se cambió de línea o de fecha mientras cargaba
     inst.rangos = rangosDeUmbrales(umb);
 
     // Reactor: último día con datos del biológico
@@ -56,13 +61,13 @@ export class SinopticoController extends Controller {
 
     // Fangos: última sequedad del fango deshidratado y media de los últimos 30 días con dato
     const conSeq = explot.filter((x) => Number(x.fangos?.sequedad) > 0);
-    const desde30 = isoDate(new Date(Date.now() - 30 * 864e5));
+    const desde30 = isoDate(new Date(new Date(hasta + 'T12:00:00').getTime() - 30 * 864e5));
     const ult30 = conSeq.filter((x) => x.fecha >= desde30).map((x) => Number(x.fangos.sequedad));
     const seq = conSeq[0] ? Number(conSeq[0].fangos.sequedad) : null;
     const fangos = seq == null ? null : { sequedad: seq, fecha: conSeq[0].fecha, nivel: nivel(umb.sequedad, seq), media30: ult30.length ? ult30.reduce((a, b) => a + b, 0) / ult30.length : null, n30: ult30.length };
 
     this.view.renderEsquema({
-      fangos,
+      fecha, avisarAtraso: !!this.elegida, fangos,
       linea: this.lineas.find((l) => l.id === linea),
       dia: dia?.fecha || null,
       reactor: r && {
