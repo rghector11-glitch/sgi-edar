@@ -91,7 +91,7 @@ function hojaInstrucciones(wb, lineas, instalacion) {
   const destino = (c) => {
     const d = [];
     if (c.a) d.push(c.a.startsWith('entrada') || c.a.startsWith('salida') ? 'Control de calidad (RD 509/1996) y SMS diario' : c.a.startsWith('extra') ? 'Control de calidad y SMS diario' : 'Control de calidad, panel y SMS diario');
-    if (c.e) d.push(c.e.startsWith('reactor') ? 'Reactor biológico (edad de fango, F/M, purgas)' : c.e === 'consumoKwh' ? 'Energía (ISO 50001)' : c.e === 'observaciones' ? 'Parte diario de explotación' : 'Parte diario y caudales');
+    if (c.e) d.push(c.e.startsWith('reactor') ? 'Reactor biológico (edad de fango, F/M, purgas)' : c.e === 'consumoKwh' ? 'Energía (ISO 50001)' : c.e === 'observaciones' ? 'Parte diario de explotación' : c.e.startsWith('fangos') ? 'Línea de fangos (sinóptico)' : 'Parte diario y caudales');
     return [...new Set(d)].join(' · ');
   };
   for (const c of COLUMNAS.filter((x) => x.k !== 'fecha')) {
@@ -313,7 +313,7 @@ function buscarCodigo(ws) {
 }
 
 function mapearNuevo(celdas) {
-  const porTexto = new Map(COLUMNAS.map((c) => [norm(c.cab), c.k]));
+  const porTexto = new Map(COLUMNAS.flatMap((c) => [[norm(c.cab), c.k], ...(c.alias || []).map((a) => [norm(a), c.k])]));
   const mapa = {};
   for (const { col, texto } of celdas) {
     const k = porTexto.get(norm(texto));

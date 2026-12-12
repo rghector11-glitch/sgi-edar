@@ -34,7 +34,7 @@ export class SinopticoView extends View {
     this.on('keydown', '[data-ir]', (ev, el) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.fire('ir', el.dataset.ir); } });
   }
 
-  renderEsquema({ linea, dia, reactor: R, calidad: C, energia: E }) {
+  renderEsquema({ linea, dia, reactor: R, calidad: C, energia: E, fangos: F }) {
     const P = Object.fromEntries((C?.params || []).map((p) => [p.id, p]));
     const sal = (id, label, dec) => { const p = P[id]; return { label, v: p?.salida ?? null, u: p?.unidad || 'mg/L', n: p ? nivelCal(p.estado) : null, dec: dec ?? p?.decimales ?? 0, rend: p?.rendimiento, nr: p?.alertaRend }; };
     const salidas = [sal('dbo5', 'DBO₅'), sal('dqo', 'DQO'), sal('sst', 'SS'), sal('nt', 'N total', 1), sal('pt', 'P total', 2)];
@@ -46,7 +46,7 @@ export class SinopticoView extends View {
       { t: 'Caudal tratado', v: R?.q != null ? `${num(R.q, 0)} m³/d` : '—', n: null, sub: R?.q != null ? `${num(R.q / 24, 0)} m³/h de media` : '' },
     ];
     const RE = R?.est || {};
-    const W = 1200, H = 600;
+    const W = 1200, H = 610;
     const svg = `<svg class="sn-svg" viewBox="0 58 ${W} ${H - 58}" role="img" aria-label="Esquema del proceso de ${e(linea?.nombre || 'la planta')}">
       <defs>
         <marker id="snFlecha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="sn-mk"/></marker>
@@ -123,12 +123,15 @@ export class SinopticoView extends View {
       <!-- 6 · Línea de fangos -->
       <g class="sn-et"><rect class="sn-caja fango" x="845" y="455" width="140" height="90" rx="12"/><text class="sn-t" x="915" y="481">Espesador</text>
         <path class="sn-fango-n" d="M860 535 Q915 500 970 535 Z"/></g>
-      <g class="sn-et" data-ir="/procedimientos/sequedad" tabindex="0"><title>Deshidratación · procedimiento de sequedad</title>
-        <rect class="sn-caja fango" x="1030" y="455" width="150" height="90" rx="12"/><text class="sn-t" x="1105" y="481">Deshidratación</text>
-        <text class="sn-ext nd" x="1105" y="508">Sólidos purgados</text>
-        <text class="sn-big" x="1105" y="532">${R?.salPurga != null ? num(R.salPurga, 0) + ' kg/d' : '—'}</text></g>
+      <g class="sn-et" data-ir="/procedimientos/sequedad" tabindex="0"><title>Deshidratación por centrífuga · procedimiento de sequedad</title>
+        <rect class="sn-caja fango ${lv(F?.nivel)}" x="1030" y="420" width="150" height="132" rx="12"/><text class="sn-t" x="1105" y="444">Centrífuga</text>
+        ${ficha(1040, 454, 130, F ? `Sequedad · ${fechaCorta(F.fecha).slice(0, 5)}` : 'Sequedad', F?.sequedad, '%', F?.nivel, 1)}
+        <text class="sn-mini" x="1105" y="516">${F ? (F.media30 != null && F.n30 > 1 ? `media 30 días: ${num(F.media30, 1)} %` : 'sin más datos este mes') : 'Sin dato de sequedad'}</text>
+        <text class="sn-mini" x="1105" y="536">Purgado ${R?.salPurga != null ? num(R.salPurga, 0) + ' kg SS/d' : '—'}</text></g>
+      <path class="sn-tubo f" d="M1105 552 V575"/><path class="sn-flujo f" d="M1105 552 V572" marker-end="url(#snFlechaF)"/>
+      <text class="sn-mini dest" x="1105" y="${H - 6}">Silo → gestor de residuos</text>
 
-      <text class="sn-ley" x="20" y="${H - 14}">Toca una etapa para ver su detalle · colores según los umbrales de alerta de la línea</text>
+      <text class="sn-ley" x="20" y="${H - 6}">Toca una etapa para ver su detalle · colores según los umbrales de alerta de la línea</text>
     </svg>`;
 
     this.$('[data-esquema]').innerHTML = `

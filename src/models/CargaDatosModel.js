@@ -94,6 +94,10 @@ export class CargaDatosModel extends Model {
             v = Math.round(v * 1000);
             pl.avisos.push(`${f.fecha}: ${c.cab} ${valor} interpretado como g/L → ${v} mg/L.`);
           }
+          if (c.pct && typeof v === 'number' && v > 0 && v <= 1) {
+            pl.avisos.push(`${f.fecha}: ${c.cab} ${valor} interpretado como fracción → ${+(v * 100).toFixed(2)} %.`);
+            v = +(v * 100).toFixed(2);
+          }
           if (typeof v === 'number' && (v < (c.min ?? 0) || v > (c.max ?? Infinity))) pl.avisos.push(`${f.fecha}: ${c.cab} = ${v} está fuera de lo habitual. Revísalo.`);
           dia.valores[k] = v;
           if (c.a) an[c.a] = v;

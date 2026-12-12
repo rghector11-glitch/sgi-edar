@@ -16,6 +16,7 @@ export const GRUPOS = [
   { id: 'salida', titulo: 'SALIDA (efluente)', color: 'FF23955A' },
   { id: 'energia', titulo: 'ENERGÍA', color: 'FF6D4FD1' },
   { id: 'reactor', titulo: 'REACTOR BIOLÓGICO', color: 'FFC77700' },
+  { id: 'fangos', titulo: 'FANGOS', color: 'FF8A6A3D' },
   { id: 'obs', titulo: '', color: 'FF46566B' },
 ];
 
@@ -48,6 +49,8 @@ export const COLUMNAS = [
   { k: 'r_v30', grupo: 'reactor', cab: 'V30', u: 'mL/L', e: 'reactor.v30', max: 1000 },
   { k: 'r_temp', grupo: 'reactor', cab: 'Temperatura', u: '°C', e: 'reactor.temperatura', min: -5, max: 50 },
   { k: 'r_hlf', grupo: 'reactor', cab: 'Lecho de fangos', u: 'm', e: 'reactor.lechoFangos', max: 10 },
+  { k: 'f_seq', grupo: 'fangos', cab: 'Sequedad fango deshidratado', u: '%', e: 'fangos.sequedad', min: 5, max: 60, pct: true,
+    alias: ['sequedad', 'sequedad fango', 'sequedad fangos', 'sequedad centrifuga', 'sequedad centrifugado', 'sequedad fango deshidratado', '% sequedad', 'materia seca', '% materia seca'] },
   { k: 'obs', grupo: 'obs', cab: 'Observaciones', ancho: 40, tipo: 'texto', e: 'observaciones' },
 ];
 export const COLBY = Object.fromEntries(COLUMNAS.map((c) => [c.k, c]));
@@ -66,6 +69,7 @@ export const ALIAS_ANTIGUOS = [
   ['s_dqo', ['dqo salida']], ['s_sst', ['sst salida']],
   ['s_turb', ['ntu']], ['s_cond', ['c.e', 'ce']],
   ['kwh', ['consumo']],
+  ['f_seq', ['sequedad', '% sequedad', 'materia seca']],
 ];
 /** Columnas del bloque «reactor» antiguo (sin sufijo, de la línea con reactor). */
 export const ALIAS_REACTOR_ANTIGUO = [
@@ -73,4 +77,5 @@ export const ALIAS_REACTOR_ANTIGUO = [
   ['e_nt', ['nt entrada']], ['e_pt', ['pt entrada']], ['r_ssr', ['ss reactor']], ['r_ssrec', ['ss recirculacion']],
   ['r_qrec', ['caudal recirculacion']], ['r_qpur', ['caudal purga']], ['s_sst', ['ss efluente']],
   ['s_dbo5', ['dbo efluente']], ['s_dqo', ['dqo efluente']], ['s_nt', ['nt efluente']], ['s_pt', ['pt efluente']], ['r_vol', ['vol reactor']], ['r_hlf', ['lecho fangos', 'altura lecho']],
+  ['f_seq', ['sequedad', '% sequedad', 'materia seca']],
 ];

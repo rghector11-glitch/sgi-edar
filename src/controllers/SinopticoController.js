@@ -33,7 +33,7 @@ export class SinopticoController extends Controller {
     const q = { where: [['planta', '==', linea], ['fecha', '<=', hasta]], orderBy: ['fecha', 'desc'], limit: 20 };
     const [inst, lista, analiticas, explot] = await Promise.all([
       this.model.parametros(linea), this.model.periodo(linea, 30),
-      this.ctx.db.query('analiticas', q), this.ctx.db.query('explotacion', q),
+      this.ctx.db.query('analiticas', q), this.ctx.db.query('explotacion', { ...q, limit: 60 }),
     ]);
     if (linea !== this.linea) return; // se cambió de línea mientras cargaba
     inst.rangos = rangosDeUmbrales(umb);
@@ -54,7 +54,15 @@ export class SinopticoController extends Controller {
     const ex = explot.find((x) => Number(x.caudalEntrada) && Number(x.consumoKwh)) || null;
     const kwh = ex ? Number(ex.consumoKwh) / Number(ex.caudalEntrada) : null;
 
+    // Fangos: última sequedad del fango deshidratado y media de los últimos 30 días con dato
+    const conSeq = explot.filter((x) => Number(x.fangos?.sequedad) > 0);
+    const desde30 = isoDate(new Date(Date.now() - 30 * 864e5));
+    const ult30 = conSeq.filter((x) => x.fecha >= desde30).map((x) => Number(x.fangos.sequedad));
+    const seq = conSeq[0] ? Number(conSeq[0].fangos.sequedad) : null;
+    const fangos = seq == null ? null : { sequedad: seq, fecha: conSeq[0].fecha, nivel: nivel(umb.sequedad, seq), media30: ult30.length ? ult30.reduce((a, b) => a + b, 0) / ult30.length : null, n30: ult30.length };
+
     this.view.renderEsquema({
+      fangos,
       linea: this.lineas.find((l) => l.id === linea),
       dia: dia?.fecha || null,
       reactor: r && {
