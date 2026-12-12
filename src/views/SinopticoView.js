@@ -20,28 +20,46 @@ function ficha(x, y, w, etiqueta, valor, unidad, n, dec = 1) {
 }
 
 export class SinopticoView extends View {
-  render({ lineas, linea }) {
+  render({ lineas, linea, fecha, hoy }) {
     this.root.innerHTML = this.html`
       <div class="page-head">
         <div class="t"><h2>Sinóptico de planta</h2><p>El proceso de un vistazo, con los últimos datos de cada etapa</p></div>
         <div class="actions">
+          <div class="sn-fecha">
+            <button class="icon-btn sn-prev" data-dia="-1" title="Día anterior" aria-label="Día anterior">${raw(icon('chevron', 16))}</button>
+            <input type="date" class="input" data-fecha value="${fecha}" max="${hoy}" aria-label="Fecha">
+            <button class="icon-btn" data-dia="1" title="Día siguiente" aria-label="Día siguiente" ${fecha >= hoy ? 'disabled' : ''}>${raw(icon('chevron', 16))}</button>
+            <button class="btn btn-ghost btn-sm" data-hoy ${fecha >= hoy ? 'hidden' : ''}>Hoy</button>
+          </div>
           ${raw(lineas.length > 1 ? `<div class="seg">${lineas.map((l) => `<button data-linea="${e(l.id)}" class="${l.id === linea ? 'on' : ''}">${e(l.nombre)}</button>`).join('')}</div>` : '')}
         </div>
       </div>
       <div data-esquema><div class="skeleton" style="height:520px"></div></div>`;
     this.on('click', '[data-linea]', (ev, b) => { this.$$('[data-linea]').forEach((x) => x.classList.toggle('on', x === b)); this.fire('linea', b.dataset.linea); });
     this.on('click', '[data-ir]', (ev, el) => this.fire('ir', el.dataset.ir));
+    this.on('change', '[data-fecha]', (ev, el) => this.fire('fecha', el.value));
+    this.on('click', '[data-dia]', (ev, b) => this.fire('dia', Number(b.dataset.dia)));
+    this.on('click', '[data-hoy]', () => this.fire('fecha', hoy));
     this.on('keydown', '[data-ir]', (ev, el) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.fire('ir', el.dataset.ir); } });
   }
 
-  renderEsquema({ linea, dia, reactor: R, calidad: C, energia: E, fangos: F }) {
+  setFecha(fecha, hoy) {
+    const i = this.$('[data-fecha]'); if (i) i.value = fecha;
+    const sig = this.$('[data-dia="1"]'); if (sig) sig.disabled = fecha >= hoy;
+    const h = this.$('[data-hoy]'); if (h) h.hidden = fecha >= hoy;
+    const z = this.$('[data-esquema]'); if (z) z.classList.add('cargando');
+  }
+
+  renderEsquema({ fecha, avisarAtraso, linea, dia, reactor: R, calidad: C, energia: E, fangos: F }) {
+    this.$('[data-esquema]')?.classList.remove('cargando');
+    const atrasado = (f) => avisarAtraso && f && f < fecha;
     const P = Object.fromEntries((C?.params || []).map((p) => [p.id, p]));
     const sal = (id, label, dec) => { const p = P[id]; return { label, v: p?.salida ?? null, u: p?.unidad || 'mg/L', n: p ? nivelCal(p.estado) : null, dec: dec ?? p?.decimales ?? 0, rend: p?.rendimiento, nr: p?.alertaRend }; };
     const salidas = [sal('dbo5', 'DBO₅'), sal('dqo', 'DQO'), sal('sst', 'SS'), sal('nt', 'N total', 1), sal('pt', 'P total', 2)];
     const estCal = C ? nivelCal(C.estado) : null;
     const resumen = [
-      { t: 'Vertido', v: C ? ESTADOS[C.estado]?.texto || '—' : 'Sin analítica', n: estCal, sub: C ? `Analítica del ${fechaCorta(C.fecha)}` : '' },
-      { t: 'Reactor', v: R ? (Object.values(R.est).includes('bad') ? 'Alarma' : Object.values(R.est).includes('warn') ? 'Aviso' : 'En rango') : 'Sin datos', n: R ? (Object.values(R.est).includes('bad') ? 'bad' : Object.values(R.est).includes('warn') ? 'warn' : 'ok') : null, sub: dia ? `Datos del ${fechaCorta(dia)}` : '' },
+      { t: 'Vertido', v: C ? ESTADOS[C.estado]?.texto || '—' : 'Sin analítica', n: estCal, sub: C ? `Analítica del ${fechaCorta(C.fecha)}${atrasado(C.fecha) ? ' · la última hasta esa fecha' : ''}` : '' },
+      { t: 'Reactor', v: R ? (Object.values(R.est).includes('bad') ? 'Alarma' : Object.values(R.est).includes('warn') ? 'Aviso' : 'En rango') : 'Sin datos', n: R ? (Object.values(R.est).includes('bad') ? 'bad' : Object.values(R.est).includes('warn') ? 'warn' : 'ok') : null, sub: dia ? `Datos del ${fechaCorta(dia)}${atrasado(dia) ? ' · el último hasta esa fecha' : ''}` : '' },
       { t: 'Consumo específico', v: E ? `${num(E.kwh, 2)} kWh/m³` : '—', n: E?.nivel, sub: E ? `${num(E.consumo, 0)} kWh · ${num(E.caudal, 0)} m³ (${fechaCorta(E.fecha)})` : 'Sin datos de energía' },
       { t: 'Caudal tratado', v: R?.q != null ? `${num(R.q, 0)} m³/d` : '—', n: null, sub: R?.q != null ? `${num(R.q / 24, 0)} m³/h de media` : '' },
     ];
@@ -137,7 +155,7 @@ export class SinopticoView extends View {
     this.$('[data-esquema]').innerHTML = `
       <div class="sn-res">${resumen.map((x) => `<div class="card sn-r ${lv(x.n)}"><span class="sn-rt">${e(x.t)}</span><b>${e(x.v)}</b><small>${e(x.sub)}</small></div>`).join('')}</div>
       <section class="card sn-card">
-        <div class="card-h"><div><h3>${e(linea?.nombre || 'Planta')}</h3><p>${dia ? `Proceso del ${fechaLarga(dia)}` : 'Sin datos del proceso'}${C ? ` · vertido según la analítica del ${fechaCorta(C.fecha)}` : ''}</p></div>
+        <div class="card-h"><div><h3>${e(linea?.nombre || 'Planta')}</h3><p>${dia ? `Proceso del ${fechaLarga(dia)}${atrasado(dia) ? ` <span class="sn-atras">(no hay datos del ${fechaCorta(fecha)}; se muestra el último anterior)</span>` : ''}` : `Sin datos del proceso en los 30 días anteriores al ${fechaCorta(fecha)}`}${C ? ` · vertido según la analítica del ${fechaCorta(C.fecha)}` : ''}</p></div>
           <div class="sn-leyenda"><span class="ok"></span>en rango<span class="warn"></span>aviso<span class="bad"></span>alarma<span class="nd"></span>sin dato / sin umbral</div></div>
         <p class="sn-desliza">Desliza el esquema hacia los lados →</p><div class="card-b sn-wrap">${svg}</div>
       </section>`;

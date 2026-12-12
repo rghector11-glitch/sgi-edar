@@ -69,3 +69,9 @@
 .sn-mini.dest { font-weight: 700; fill: #8a6a3d; }
 .sn-caja.fango.ok { stroke: color-mix(in srgb, var(--ok) 55%, var(--line)); }
 .sn-caja.fango.warn { stroke: var(--warn); stroke-width: 2; } .sn-caja.fango.bad { stroke: var(--bad); stroke-width: 2; }
+.sn-fecha { display: inline-flex; align-items: center; gap: 4px; }
+.sn-fecha .input { width: 150px; height: 38px; }
+.sn-fecha .sn-prev svg { transform: rotate(180deg); }
+.sn-fecha .icon-btn:disabled { opacity: .35; cursor: default; }
+.sn-atras { color: var(--warn); font-weight: 600; }
+[data-esquema].cargando { opacity: .55; transition: opacity .2s; pointer-events: none; }
