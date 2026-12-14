@@ -9,7 +9,7 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "chart.js": "^4.6.2",
+    "chart.js": "^4.6.3",
     "exceljs": "^4.4.0",
     "firebase": "^13.4.0",
     "leaflet": "^1.9.4"
