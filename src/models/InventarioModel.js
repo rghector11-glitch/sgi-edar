@@ -253,7 +253,8 @@ export class InventarioModel extends Model {
       almIds[al.nombre] = existe?.id || `imp_alm_${al.clave}`;
       if (!existe) ops.push({ type: 'set', path: `almacenes/${almIds[al.nombre]}`, data: { nombre: al.nombre, orden: ++orden } });
     }
-    const yaExiste = new Set(this.articulos.map((a) => `${a.almacen}|${a.nombre}`.toLowerCase()));
+    // Solo cuentan los artículos activos: los dados de baja no impiden volver a importarlos
+    const yaExiste = new Set(this.articulos.filter((a) => a.activo !== false).map((a) => `${a.almacen}|${a.nombre}`.toLowerCase()));
     const artIds = {};
     let nA = 0, saltados = 0;
     for (const al of datos.almacenes) {
