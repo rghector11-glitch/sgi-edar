@@ -459,7 +459,7 @@ export class InventarioController extends Controller {
       const zona = modal.el.querySelector('[data-imp]');
       if (!datos?.almacenes.length) { zona.innerHTML = '<div class="form-err">El archivo no contiene el inventario del programa anterior. Comprueba que exportaste el nodo «inventario».</div>'; return; }
       zona.innerHTML = `<table class="pt-tabla"><thead><tr><th>Almacén</th><th>Artículos</th></tr></thead><tbody>${datos.almacenes.map((a) => `<tr><td><b>${e(a.nombre)}</b></td><td>${a.items.length}</td></tr>`).join('')}</tbody></table>
-        <p class="sm muted" style="margin-top:8px">${datos.pedidos.length} avisos de pedido. El historial antiguo (texto libre) no se importa.</p>
+        <p class="sm muted" style="margin-top:8px"><b>${datos.almacenes.reduce((n, a) => n + a.items.length, 0)} artículos</b> en total · ${datos.pedidos.length} avisos de pedido. El historial antiguo (texto libre) no se importa.</p>
         <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" data-go>${icon('check', 16)} Importar</button></div>`;
       zona.querySelector('[data-go]').addEventListener('click', async () => {
         modal.close();

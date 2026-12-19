@@ -281,7 +281,21 @@ export class InventarioModel extends Model {
       } });
       nP++;
     }
-    for (let k = 0; k < ops.length; k += 400) await this.db.batch(ops.slice(k, k + 400));
+    // Se guarda por partes (almacenes → artículos → pedidos) para saber en qué paso falla, si falla
+    const paso = async (col, texto) => {
+      const lote = ops.filter((o) => o.path.startsWith(col + '/'));
+      for (let k = 0; k < lote.length; k += 400) {
+        try { await this.db.batch(lote.slice(k, k + 400)); }
+        catch (e) {
+          console.error(e);
+          const motivo = e?.code === 'permission-denied' ? 'la base de datos no da permiso (revisa que las reglas de Firestore estén publicadas con la última versión)' : (e?.message || e?.code || 'error desconocido');
+          throw new Error(`No se pudieron guardar ${texto}: ${motivo}.`);
+        }
+      }
+    };
+    await paso('almacenes', 'los almacenes');
+    await paso('articulos', 'los artículos');
+    await paso('pedidos', 'los avisos de pedido');
     return { articulos: nA, pedidos: nP, saltados, almacenes: Object.keys(almIds).length };
   }
 }
