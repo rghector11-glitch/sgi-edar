@@ -150,6 +150,9 @@ export class ShellController extends Controller {
       });
       this.listaAvisos = construirAvisos({ ...this.fuentes, calidad });
       this.view.setAvisos(this.listaAvisos);
+      // La sala de control escucha este evento para refrescar sus alertas sin volver a consultar
+      this.ctx.avisos = { lista: this.listaAvisos, fuentes: this.fuentes };
+      window.dispatchEvent(new CustomEvent('sgi:avisos'));
     });
   }
 

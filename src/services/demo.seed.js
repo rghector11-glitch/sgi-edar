@@ -76,6 +76,7 @@ export async function sembrarDemo(db, auth) {
             od: round(1.4 + rnd() * 1.2, 'ph'), v30: Math.round(ssr * (0.08 + rnd() * 0.04)),
             temperatura: round(22 + rnd() * 3, 'ph'), lechoFangos: round(0.6 + rnd() * 0.8 * pico, 'ph'),
           },
+          ...(i % 3 === 0 ? { fangos: { sequedad: round(20 + rnd() * 4, 'ph'), ...(i % 6 === 0 ? { toneladas: round(5.5 + rnd() * 2.5, 'ph') } : {}) } } : {}),
           actualizadoPor: { uid: 'u_op1', nombre: 'Olga Operadora', rol: 'operador' },
         });
       }

@@ -24,7 +24,7 @@ export function construirAvisos({ calidad = [], calibraciones = null, tareas = n
     const malos = ev.parametros.filter((p) => ['incumple', 'alarma', 'vigilar'].includes(p.estado));
     const lista = malos.map((p) => `${p.nombre} ${num(p.salida, p.decimales)}${p.alertaRend && p.alertaRend !== 'ok' && p.alertaConc === 'ok' ? ` (rend. ${num(p.rendimiento, 1)} %)` : ''}`).join(' · ');
     out.push({
-      nivel: ev.estado === 'vigilar' ? 'warn' : 'bad', grupo: 'calidad',
+      nivel: ev.estado === 'vigilar' ? 'warn' : 'bad', grupo: 'calidad', planta: planta.id, estado: ev.estado,
       titulo: `${ESTADOS[ev.estado].texto} · ${planta.nombre}`,
       detalle: `${lista} · analítica del ${fechaCorta(analitica.fecha)}`,
       ruta: '/analiticas',

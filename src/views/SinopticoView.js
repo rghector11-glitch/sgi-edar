@@ -1,11 +1,13 @@
 import { View, raw } from '../core/View.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml as e, num, fechaCorta, fechaLarga } from '../utils/format.js';
-import { ESTADOS } from '../models/calidad.js';
 
 const ESTADO_TXT = { ok: 'en rango', warn: 'aviso', bad: 'alarma' };
 const lv = (n) => (n === 'bad' ? 'bad' : n === 'warn' ? 'warn' : n === 'ok' ? 'ok' : 'nd');
 const nivelCal = (estado) => (estado === 'incumple' || estado === 'alarma' ? 'bad' : estado === 'vigilar' ? 'warn' : estado === 'ok' ? 'ok' : null);
+const GLIFO = { ok: '●', warn: '▲', bad: '⛔', nd: '○' };
+const uCorta = (u) => String(u || '').split(' ')[0];
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 /**
  * Ficha de valor dentro del SVG: etiqueta pequeña arriba, valor grande, color según nivel.
@@ -19,57 +21,134 @@ function ficha(x, y, w, etiqueta, valor, unidad, n, dec = 1) {
     <text class="v" x="10" y="37">${e(v)}<tspan class="u" dx="4">${e(v === '—' ? '' : unidad || '')}</tspan></text></g>`;
 }
 
+/**
+ * Sala de control: el sinóptico en el centro, la arqueta de salida a la izquierda,
+ * alertas, energía y lo que toca hoy a la derecha, y el resumen del mes abajo.
+ */
 export class SinopticoView extends View {
-  render({ lineas, linea, fecha, hoy }) {
+  render({ lineas, linea, fecha, hoy, rotar, sonido, multi }) {
     this.root.innerHTML = this.html`
-      <div class="page-head">
-        <div class="t"><h2>Sinóptico de planta</h2><p>El proceso de un vistazo, con los últimos datos de cada etapa</p></div>
-        <div class="actions">
-          <div class="sn-fecha">
-            <button class="icon-btn sn-prev" data-dia="-1" title="Día anterior" aria-label="Día anterior">${raw(icon('chevron', 16))}</button>
-            <input type="date" class="input" data-fecha value="${fecha}" max="${hoy}" aria-label="Fecha">
-            <button class="icon-btn" data-dia="1" title="Día siguiente" aria-label="Día siguiente" ${fecha >= hoy ? 'disabled' : ''}>${raw(icon('chevron', 16))}</button>
-            <button class="btn btn-ghost btn-sm" data-hoy ${fecha >= hoy ? 'hidden' : ''}>Hoy</button>
+      <div class="sc" data-sc>
+        <div class="sc-top">
+          <div class="sc-tit">${raw(icon('drop', 22))}<h2>Sala de control</h2></div>
+          ${raw(multi ? `<div class="sc-lineas">${lineas.map((l) => `<button class="sc-chip ${l.id === linea ? 'on' : ''}" data-linea="${e(l.id)}"><span>${e(l.nombre)}</span><i class="sc-dot" data-dot="${e(l.id)}"></i><b class="sc-prog"><b></b></b></button>`).join('')}</div>
+            <button class="sc-rot" data-rotar title="Alternar las líneas automáticamente"><span data-rot-txt></span>${icon(rotar ? 'pausa' : 'play', 13)}</button>` : '')}
+          <div class="sc-acc">
+            <div class="sn-fecha">
+              <button class="icon-btn sn-prev" data-dia="-1" title="Día anterior" aria-label="Día anterior">${raw(icon('chevron', 16))}</button>
+              <input type="date" class="input" data-fecha value="${fecha}" max="${hoy}" aria-label="Fecha">
+              <button class="icon-btn" data-dia="1" title="Día siguiente" aria-label="Día siguiente" ${fecha >= hoy ? 'disabled' : ''}>${raw(icon('chevron', 16))}</button>
+              <button class="btn btn-ghost btn-sm" data-hoy ${fecha >= hoy ? 'hidden' : ''}>Hoy</button>
+            </div>
+            <button class="icon-btn" data-sonido title="${sonido ? 'Aviso sonoro activado' : 'Aviso sonoro desactivado'}" aria-label="Aviso sonoro">${raw(icon(sonido ? 'sonido' : 'mudo', 18))}</button>
+            <button class="icon-btn" data-completa title="Pantalla completa (Esc para salir)" aria-label="Pantalla completa">${raw(icon('expandir', 18))}</button>
           </div>
-          ${raw(lineas.length > 1 ? `<div class="seg">${lineas.map((l) => `<button data-linea="${e(l.id)}" class="${l.id === linea ? 'on' : ''}">${e(l.nombre)}</button>`).join('')}</div>` : '')}
+          <div class="sc-reloj"><b data-hora>--:--</b><small data-hoytxt></small></div>
         </div>
-      </div>
-      <div data-esquema><div class="skeleton" style="height:520px"></div></div>`;
-    this.on('click', '[data-linea]', (ev, b) => { this.$$('[data-linea]').forEach((x) => x.classList.toggle('on', x === b)); this.fire('linea', b.dataset.linea); });
+        <div data-alarma></div>
+        <div data-cuerpo><div class="skeleton" style="height:640px"></div></div>
+      </div>`;
+    this.on('click', '[data-linea]', (ev, b) => this.fire('linea', b.dataset.linea));
     this.on('click', '[data-ir]', (ev, el) => this.fire('ir', el.dataset.ir));
     this.on('change', '[data-fecha]', (ev, el) => this.fire('fecha', el.value));
     this.on('click', '[data-dia]', (ev, b) => this.fire('dia', Number(b.dataset.dia)));
     this.on('click', '[data-hoy]', () => this.fire('fecha', hoy));
+    this.on('click', '[data-rotar]', () => this.fire('rotar'));
+    this.on('click', '[data-sonido]', () => this.fire('sonido'));
+    this.on('click', '[data-completa]', () => this.fire('completa'));
     this.on('keydown', '[data-ir]', (ev, el) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.fire('ir', el.dataset.ir); } });
   }
+
+  setLinea(id) { this.$$('[data-linea]').forEach((x) => x.classList.toggle('on', x.dataset.linea === id)); }
 
   setFecha(fecha, hoy) {
     const i = this.$('[data-fecha]'); if (i) i.value = fecha;
     const sig = this.$('[data-dia="1"]'); if (sig) sig.disabled = fecha >= hoy;
     const h = this.$('[data-hoy]'); if (h) h.hidden = fecha >= hoy;
-    const z = this.$('[data-esquema]'); if (z) z.classList.add('cargando');
+    this.$('[data-cuerpo]')?.classList.add('cargando');
   }
 
-  renderEsquema({ fecha, avisarAtraso, linea, dia, reactor: R, calidad: C, energia: E, fangos: F }) {
-    this.$('[data-esquema]')?.classList.remove('cargando');
+  setSonido(on) {
+    const b = this.$('[data-sonido]');
+    if (b) { b.innerHTML = icon(on ? 'sonido' : 'mudo', 18); b.title = on ? 'Aviso sonoro activado' : 'Aviso sonoro desactivado'; }
+    const t = this.$('[data-sonidotxt]'); if (t) t.textContent = on ? 'Aviso sonoro activado' : 'Aviso sonoro desactivado';
+  }
+
+  setReloj({ ahora, rotar, restante, total, linea }) {
+    const h = this.$('[data-hora]'); if (h) h.textContent = ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const d = this.$('[data-hoytxt]');
+    if (d) d.textContent = `${DIAS[ahora.getDay()]} ${String(ahora.getDate()).padStart(2, '0')}/${String(ahora.getMonth() + 1).padStart(2, '0')}${this._diaDatos ? ' · datos del ' + this._diaDatos : ''}`;
+    const r = this.$('[data-rot-txt]');
+    if (r) r.textContent = rotar ? `Cambia de línea en ${restante} s` : 'Línea fija';
+    const btn = this.$('[data-rotar]');
+    if (btn && btn._rot !== rotar) { btn._rot = rotar; btn.querySelector('svg')?.remove(); btn.insertAdjacentHTML('beforeend', icon(rotar ? 'pausa' : 'play', 13)); btn.title = rotar ? 'Dejar fija esta línea' : 'Alternar las líneas automáticamente'; }
+    this.$$('[data-linea]').forEach((x) => {
+      const p = x.querySelector('.sc-prog b');
+      if (p) p.style.width = rotar && x.dataset.linea === linea ? `${Math.round(((total - restante) / total) * 100)}%` : '0%';
+    });
+  }
+
+  pantallaCompleta() {
+    const el = this.$('[data-sc]');
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else el?.requestFullscreen?.().catch(() => {});
+  }
+
+  error(msg) {
+    this.$('[data-cuerpo]')?.classList.remove('cargando');
+    const a = this.$('[data-alarma]');
+    if (a) a.innerHTML = `<div class="sc-alarma warn">${icon('alert', 18)}<b>${e(msg)}</b></div>`;
+  }
+
+  renderSala(d) {
+    const { fecha, avisarAtraso, linea, dia, reactor: R, calidad: C, energia: E, fangos: F, umb, alertas, hoy, estadoLineas, sonido, mes: M } = d;
+    this.$('[data-cuerpo]')?.classList.remove('cargando');
     const atrasado = (f) => avisarAtraso && f && f < fecha;
+    this._diaDatos = dia ? fechaCorta(dia).slice(0, 5) : null;
+    Object.entries(estadoLineas).forEach(([id, n]) => { const x = this.$(`[data-dot="${CSS.escape(id)}"]`); if (x) { x.className = 'sc-dot ' + n; x.textContent = ''; } });
+
+    // ── Franja de alarma ──
+    const malas = alertas.filter((a) => a.nivel === 'bad');
+    const princ = malas[0];
+    this.$('[data-alarma]').innerHTML = princ
+      ? `<div class="sc-alarma bad" ${princ.ruta ? `data-ir="${e(princ.ruta)}" role="link" tabindex="0"` : ''}><span class="sc-ico">⛔</span><b>${e(princ.titulo)}</b><span class="sc-det">${e(princ.detalle || '')}</span>${malas.length > 1 ? `<span class="sc-mas">+${malas.length - 1} alarma${malas.length > 2 ? 's' : ''}</span>` : ''}<span class="sc-son" data-sonidotxt>${sonido ? 'Aviso sonoro activado' : 'Aviso sonoro desactivado'}</span></div>`
+      : `<div class="sc-alarma ok"><span class="sc-ico">●</span><b>Todo en regla</b><span class="sc-det">Sin alarmas en ${e(linea?.nombre || 'la planta')}${alertas.length ? ` · ${alertas.length} aviso${alertas.length > 1 ? 's' : ''} por vigilar` : ''}</span></div>`;
+
+    // ── Arqueta de salida (izquierda) ──
     const P = Object.fromEntries((C?.params || []).map((p) => [p.id, p]));
-    const sal = (id, label, dec) => { const p = P[id]; return { label, v: p?.salida ?? null, u: p?.unidad || 'mg/L', n: p ? nivelCal(p.estado) : null, dec: dec ?? p?.decimales ?? 0, rend: p?.rendimiento, nr: p?.alertaRend }; };
-    const salidas = [sal('dbo5', 'DBO₅'), sal('dqo', 'DQO'), sal('sst', 'SS'), sal('nt', 'N total', 1), sal('pt', 'P total', 2)];
-    const extraN = (k) => (C?.extra?.[k] == null || C.extra[k] === '' ? null : Number(C.extra[k]));
-    const fichasSalida = [...salidas,
-      { label: 'pH', v: extraN('ph'), u: '', n: C?.nivelExtra?.ph, dec: 1 },
-      { label: 'Turbidez', v: extraN('turb'), u: 'NTU', n: C?.nivelExtra?.turb, dec: 1 }];
-    const estCal = C ? nivelCal(C.estado) : null;
-    const resumen = [
-      { t: 'Vertido', v: C ? ESTADOS[C.estado]?.texto || '—' : 'Sin analítica', n: estCal, sub: C ? `Analítica del ${fechaCorta(C.fecha)}${atrasado(C.fecha) ? ' · la última hasta esa fecha' : ''}` : '' },
-      { t: 'Reactor', v: R ? (Object.values(R.est).includes('bad') ? 'Alarma' : Object.values(R.est).includes('warn') ? 'Aviso' : 'En rango') : 'Sin datos', n: R ? (Object.values(R.est).includes('bad') ? 'bad' : Object.values(R.est).includes('warn') ? 'warn' : 'ok') : null, sub: dia ? `Datos del ${fechaCorta(dia)}${atrasado(dia) ? ' · el último hasta esa fecha' : ''}` : '' },
-      { t: 'Consumo específico', v: E ? `${num(E.kwh, 2)} kWh/m³` : '—', n: E?.nivel, sub: E ? `${num(E.consumo, 0)} kWh · ${num(E.caudal, 0)} m³ (${fechaCorta(E.fecha)})` : 'Sin datos de energía' },
-      { t: 'Caudal tratado', v: R?.q != null ? `${num(R.q, 0)} m³/d` : '—', n: null, sub: R?.q != null ? `${num(R.q / 24, 0)} m³/h de media` : '' },
-    ];
+    const filas = [['dbo5', 'DBO₅'], ['dqo', 'DQO'], ['sst', 'SS'], ['nt', 'N total'], ['pt', 'P total']].map(([id, t]) => {
+      const p = P[id];
+      const pct = p?.ratio != null ? Math.round(p.ratio * 100) : null;
+      return { t, v: p?.salida, dec: p?.decimales ?? 0, u: uCorta(p?.unidad), n: p ? nivelCal(p.estado) : null, w: pct, txt: pct != null ? `${pct} % lím.` : '' };
+    });
+    const ex = (k) => (C?.extra?.[k] == null || C.extra[k] === '' ? null : Number(C.extra[k]));
+    const ph = ex('ph'), tb = ex('turb');
+    const uPh = umb.ph, uTb = umb.turb;
+    filas.push({ t: 'pH', v: ph, dec: 1, u: '', n: C?.nivelExtra?.ph, w: ph != null && uPh?.tipo === 'rango' ? Math.max(0, Math.min(100, ((ph - uPh.r[0]) / (uPh.r[1] - uPh.r[0])) * 100)) : null, txt: uPh?.tipo === 'rango' ? `rango ${num(uPh.a[0], 1)}–${num(uPh.a[1], 1)}` : '', marca: true });
+    filas.push({ t: 'Turbidez', v: tb, dec: 1, u: 'NTU', n: C?.nivelExtra?.turb, w: tb != null && uTb?.r ? Math.round((tb / uTb.r) * 100) : null, txt: uTb?.r ? `aviso > ${num(uTb.a, 0)}` : '' });
+    const rend = [['dbo5', 'DBO₅'], ['dqo', 'DQO'], ['sst', 'SS']].map(([id, t]) => ({ t, p: P[id] })).filter((x) => x.p?.rendimiento != null);
+    const izq = `<section class="card sc-col sc-arq">
+      <div class="sc-h"><h3>Arqueta de salida</h3><small>${C ? `Analítica del ${fechaCorta(C.fecha)}${atrasado(C.fecha) ? ' · la última hasta esa fecha' : ''}` : 'Sin analítica'}</small></div>
+      <div class="sc-filas" data-ir="/analiticas" role="link" tabindex="0" title="Ver Control de calidad">
+        ${filas.map((f) => `<div class="sc-fila ${lv(f.n)}"><span class="sc-fn">${e(f.t)}</span>
+          <div class="sc-fv"><b>${e(num(f.v, f.dec))}</b>${f.v != null && f.u ? `<small>${e(f.u)}</small>` : ''}
+            <div class="sc-barra">${f.w != null ? (f.marca ? `<i class="pt" style="left:${f.w}%"></i>` : `<i style="width:${Math.min(100, f.w)}%"></i>`) : ''}</div></div>
+          <span class="sc-fe">${f.n ? GLIFO[lv(f.n)] + ' ' : ''}${e(f.txt)}</span></div>`).join('')}
+      </div>
+      ${rend.length ? `<div class="sc-rend"><span class="sc-lbl">Rendimientos</span>${rend.map(({ t, p }) => {
+        const n = p.alertaRend || (p.cumpleRend === false ? 'warn' : 'ok');
+        return `<div class="sc-rf ${lv(n)}"><div><span>${e(t)}</span><b>${num(p.rendimiento, 1)} %</b></div><div class="sc-rb"><i style="width:${Math.min(100, p.rendimiento)}%"></i>${p.reduccionMin ? `<em style="left:${p.reduccionMin}%" title="Mínimo ${p.reduccionMin} %"></em>` : ''}</div></div>`;
+      }).join('')}</div>` : ''}
+    </section>`;
+
+    // ── Sinóptico (centro) ──
     const RE = R?.est || {};
+    const estCal = C ? nivelCal(C.estado) : null;
+    const incumplen = (C?.params || []).filter((p) => p.estado === 'incumple').map((p) => p.nombre);
+    const enAlarma = (C?.params || []).filter((p) => p.estado === 'alarma' || p.estado === 'vigilar').map((p) => p.nombre);
+    const arqTxt = !C ? 'Sin analítica' : incumplen.length ? `No conforme · ${incumplen.join(', ')}` : enAlarma.length ? `${C.estado === 'alarma' ? 'Alarma' : 'Aviso'} · ${enAlarma.join(', ')}` : 'Conforme';
     const W = 1200, H = 610;
-    const svg = `<svg class="sn-svg" viewBox="0 58 ${W} ${H - 58}" role="img" aria-label="Esquema del proceso de ${e(linea?.nombre || 'la planta')}">
+    const svg = `<svg class="sn-svg" viewBox="0 118 ${W} ${H - 118}" role="img" aria-label="Esquema del proceso de ${e(linea?.nombre || 'la planta')}">
       <defs>
         <marker id="snFlecha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="sn-mk"/></marker>
         <marker id="snFlechaF" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="sn-mkf"/></marker>
@@ -77,18 +156,14 @@ export class SinopticoView extends View {
         <linearGradient id="snFango" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sn-fa1"/><stop offset="1" class="sn-fa2"/></linearGradient>
       </defs>
 
-      <!-- Conducciones de agua -->
       <path class="sn-tubo" d="M150 250 H205"/><path class="sn-flujo" d="M150 250 H205" marker-end="url(#snFlecha)"/>
       <path class="sn-tubo" d="M305 250 H345"/><path class="sn-flujo" d="M305 250 H345" marker-end="url(#snFlecha)"/>
       <path class="sn-tubo" d="M655 250 H705"/><path class="sn-flujo" d="M655 250 H705" marker-end="url(#snFlecha)"/>
-      <path class="sn-tubo" d="M885 230 H935"/><path class="sn-flujo" d="M885 230 H935" marker-end="url(#snFlecha)"/>
-      <!-- Recirculación externa -->
+      <path class="sn-tubo" d="M885 230 H945"/><path class="sn-flujo" d="M885 230 H945" marker-end="url(#snFlecha)"/>
       <path class="sn-tubo f" d="M795 362 V420 H500 V378"/><path class="sn-flujo f" d="M795 362 V420 H500 V380" marker-end="url(#snFlechaF)"/>
-      <!-- Purga a línea de fangos -->
       <path class="sn-tubo f" d="M795 362 V500 H845"/><path class="sn-flujo f" d="M795 420 V500 H845" marker-end="url(#snFlechaF)"/>
       <path class="sn-tubo f" d="M985 500 H1030"/><path class="sn-flujo f" d="M985 500 H1030" marker-end="url(#snFlechaF)"/>
 
-      <!-- 1 · Entrada -->
       <g class="sn-et" data-ir="/analiticas" tabindex="0"><title>Agua bruta · ver Control de calidad</title>
         <rect class="sn-caja" x="20" y="150" width="130" height="250" rx="14"/>
         <text class="sn-t" x="85" y="176">Entrada</text>
@@ -98,13 +173,11 @@ export class SinopticoView extends View {
         ${ficha(30, 348, 110, 'SS ent.', Number(C?.entrada?.sst) || null, 'mg/L', null, 0)}
       </g>
 
-      <!-- 2 · Pretratamiento -->
       <g class="sn-et"><rect class="sn-caja" x="205" y="200" width="100" height="100" rx="12"/>
         <text class="sn-t" x="255" y="226">Pretrat.</text>
         <g class="sn-rejas">${[0, 1, 2, 3, 4, 5].map((k) => `<line x1="${225 + k * 12}" y1="240" x2="${225 + k * 12}" y2="286"/>`).join('')}</g>
       </g>
 
-      <!-- 3 · Reactor biológico -->
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Reactor biológico · ver detalle</title>
         <rect class="sn-tanque" x="345" y="140" width="310" height="238" rx="16"/>
         <rect class="sn-licor" x="351" y="176" width="298" height="196" rx="12"/>
@@ -118,7 +191,6 @@ export class SinopticoView extends View {
         ${ficha(502, 294, 136, 'Tiempo retención', R?.trh, 'h', RE.trh, 1)}
       </g>
 
-      <!-- 4 · Decantador secundario -->
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Decantador secundario · ver detalle en Reactor</title>
         <path class="sn-tanque" d="M705 150 H885 V290 L815 362 H775 L705 290 Z"/>
         <path class="sn-agua-dec" d="M711 168 H879 V286 L812 354 H778 L711 286 Z"/>
@@ -128,18 +200,19 @@ export class SinopticoView extends View {
         ${ficha(722, 232, 146, 'Carga de sólidos', R?.css, 'kg/m²·h', null, 2)}
       </g>
 
-      <!-- Recirculación y purga -->
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Recirculación externa</title>${ficha(560, 430, 150, 'Recirculación', R?.ir, '% de Q', RE.ir, 0)}</g>
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Purga de fangos</title>${ficha(620, 482, 150, 'Purga', R?.qPur, 'm³/d', null, 0)}</g>
 
-      <!-- 5 · Arqueta de salida -->
-      <g class="sn-et" data-ir="/analiticas" tabindex="0"><title>Arqueta de salida · ver Control de calidad</title>
-        <rect class="sn-caja ${lv(estCal)}" x="935" y="80" width="245" height="262" rx="14"/>
-        <text class="sn-t" x="1057" y="106">Arqueta de salida</text>
-        ${fichasSalida.map((s, k) => ficha(947 + (k % 2) * 116, 118 + Math.floor(k / 2) * 54, 108, s.label, s.v, s.u, s.n, s.dec)).join('')}
+      <g class="sn-et sn-arq ${lv(estCal)}" data-ir="/analiticas" tabindex="0"><title>Arqueta de salida · detalle en la columna izquierda</title>
+        <rect class="sn-caja ${lv(estCal)}" x="945" y="140" width="235" height="180" rx="14"/>
+        <text class="sn-t" x="1062" y="168">Arqueta de salida</text>
+        <circle class="sn-arq-c" cx="1062" cy="212" r="22"/>
+        <text class="sn-arq-g" x="1062" y="220">${estCal === 'bad' ? '!' : estCal === 'warn' ? '!' : estCal === 'ok' ? '✓' : '—'}</text>
+        <text class="sn-arq-t" x="1062" y="262">${e(arqTxt.length > 30 ? arqTxt.slice(0, 29) + '…' : arqTxt)}</text>
+        <text class="sn-mini" x="1062" y="290">${C ? `Analítica del ${fechaCorta(C.fecha)}` : ''}</text>
+        <text class="sn-mini" x="1062" y="308">detalle a la izquierda</text>
       </g>
 
-      <!-- 6 · Línea de fangos -->
       <g class="sn-et"><rect class="sn-caja fango" x="845" y="455" width="140" height="90" rx="12"/><text class="sn-t" x="915" y="481">Espesador</text>
         <path class="sn-fango-n" d="M860 535 Q915 500 970 535 Z"/></g>
       <g class="sn-et" data-ir="/procedimientos/sequedad" tabindex="0"><title>Deshidratación por centrífuga · procedimiento de sequedad</title>
@@ -149,16 +222,53 @@ export class SinopticoView extends View {
         <text class="sn-mini" x="1105" y="536">Purgado ${R?.salPurga != null ? num(R.salPurga, 0) + ' kg SS/d' : '—'}</text></g>
       <path class="sn-tubo f" d="M1105 552 V575"/><path class="sn-flujo f" d="M1105 552 V572" marker-end="url(#snFlechaF)"/>
       <text class="sn-mini dest" x="1105" y="${H - 6}">Silo → gestor de residuos</text>
-
-      <text class="sn-ley" x="20" y="${H - 6}">Toca una etapa para ver su detalle · colores según los umbrales de alerta de la línea</text>
     </svg>`;
+    const centro = `<section class="card sc-col sc-proc">
+      <div class="sc-h"><h3>Proceso · ${e(linea?.nombre || 'Planta')}</h3>
+        <small>${dia ? `Datos del ${fechaLarga(dia)}${atrasado(dia) ? ` <span class="sn-atras">(no hay del ${fechaCorta(fecha)}; se muestra el último anterior)</span>` : ''}` : `Sin datos del proceso en los 30 días anteriores al ${fechaCorta(fecha)}`} · toca una etapa para abrir su módulo</small>
+        <div class="sn-leyenda"><span class="ok"></span>en banda<span class="warn"></span>aviso<span class="bad"></span>alarma<span class="nd"></span>sin dato</div></div>
+      <p class="sn-desliza">Desliza el esquema hacia los lados →</p><div class="sn-wrap">${svg}</div>
+    </section>`;
 
-    this.$('[data-esquema]').innerHTML = `
-      <div class="sn-res">${resumen.map((x) => `<div class="card sn-r ${lv(x.n)}"><span class="sn-rt">${e(x.t)}</span><b>${e(x.v)}</b><small>${e(x.sub)}</small></div>`).join('')}</div>
-      <section class="card sn-card">
-        <div class="card-h"><div><h3>${e(linea?.nombre || 'Planta')}</h3><p>${dia ? `Proceso del ${fechaLarga(dia)}${atrasado(dia) ? ` <span class="sn-atras">(no hay datos del ${fechaCorta(fecha)}; se muestra el último anterior)</span>` : ''}` : `Sin datos del proceso en los 30 días anteriores al ${fechaCorta(fecha)}`}${C ? ` · vertido según la analítica del ${fechaCorta(C.fecha)}` : ''}</p></div>
-          <div class="sn-leyenda"><span class="ok"></span>en rango<span class="warn"></span>aviso<span class="bad"></span>alarma<span class="nd"></span>sin dato / sin umbral</div></div>
-        <p class="sn-desliza">Desliza el esquema hacia los lados →</p><div class="card-b sn-wrap">${svg}</div>
-      </section>`;
+    // ── Derecha: alertas, energía, hoy toca ──
+    const MAX = 4;
+    const item = (a) => `<div class="sc-al ${lv(a.nivel)}" ${a.ruta ? `data-ir="${e(a.ruta)}" role="link" tabindex="0"` : ''}><b>${a.nivel ? GLIFO[lv(a.nivel)] + ' ' : ''}${e(a.titulo)}</b>${a.detalle ? `<span>${e(a.detalle)}</span>` : ''}</div>`;
+    const der = `<div class="sc-der">
+      <section class="card sc-col">
+        <div class="sc-h"><h3>Alertas y acciones</h3>${alertas.length ? `<small>${alertas.length}</small>` : ''}</div>
+        <div class="sc-als">${alertas.length ? alertas.slice(0, MAX).map(item).join('') + (alertas.length > MAX ? `<p class="sc-vacio">y ${alertas.length - MAX} más en el centro de avisos (campana)</p>` : '') : '<p class="sc-vacio ok">● Nada que atender ahora mismo</p>'}</div>
+      </section>
+      <section class="card sc-col">
+        <div class="sc-h"><h3>Energía</h3>${E ? `<small>${fechaCorta(E.fecha)}</small>` : ''}</div>
+        <div class="sc-en">
+          <div class="sc-tile ${lv(E?.nivel)}"><small>Consumo específico</small><div><b>${E ? num(E.kwh, 2) : '—'}</b>${E ? ' <em>kWh/m³</em>' : ''}</div><small>${umb.kwh ? `aviso ${num(umb.kwh.a, 1)} · alarma ${num(umb.kwh.r, 1)}` : ''}</small></div>
+          <div class="sc-tile"><small>Consumo del día</small><div><b>${E ? num(E.consumo, 0) : '—'}</b>${E ? ' <em>kWh</em>' : ''}</div><small>${E?.media30 != null ? `media 30 d: ${num(E.media30, 0)}` : ''}</small></div>
+        </div>
+      </section>
+      <section class="card sc-col">
+        <div class="sc-h"><h3>Hoy toca</h3></div>
+        <div class="sc-hoy">${hoy.length ? hoy.map((h) => `<div class="sc-ht ${lv(h.nivel)}" ${h.ruta ? `data-ir="${e(h.ruta)}" role="link" tabindex="0"` : ''}><i>${h.nivel === 'bad' ? '⛔' : h.nivel === 'warn' ? '▲' : '○'}</i><span>${e(h.titulo)} <small>· ${e(h.detalle)}</small></span></div>`).join('') : '<p class="sc-vacio">Nada pendiente para hoy</p>'}</div>
+      </section>
+    </div>`;
+
+    // ── Resumen del mes (abajo) ──
+    const pctMes = Math.round((M.dia / M.dias) * 100);
+    const t = (n, cl, v, u, sub, ruta) => `<div class="sc-mt ${cl}" ${ruta ? `data-ir="${ruta}" role="link" tabindex="0"` : ''}><small>${e(n)}</small><div><b>${v}</b>${u && v !== '—' ? ` <em>${e(u)}</em>` : ''}</div><small class="sc-ms">${e(sub)}</small></div>`;
+    const conf = M.muestras ? (M.conformes === M.muestras ? 'ok' : 'bad') : 'nd';
+    const ncCl = !M.nc ? 'nd' : M.nc.abiertas ? 'bad' : 'ok';
+    const rdCl = M.rendDqo == null ? 'nd' : M.rendMin != null && M.rendDqo < M.rendMin ? 'bad' : 'ok';
+    const abajo = `<section class="card sc-mes">
+      <div class="sc-mh"><span class="sc-lbl">Resumen de ${e(M.nombre)} · ${e(linea?.nombre || '')}</span><div class="sc-mp"><i style="width:${pctMes}%"></i></div><small>día ${M.dia} de ${M.dias}</small></div>
+      <div class="sc-mg">
+        ${t('Muestras conformes', conf, M.muestras ? `${M.conformes} de ${M.muestras}` : '—', '', M.muestras ? (M.fallo ? `RD 509 · falla ${M.fallo.params} el ${fechaCorta(M.fallo.fecha).slice(0, 5)}` : 'RD 509 · 100 %') : 'sin analíticas este mes', '/analiticas')}
+        ${t('Agua tratada', 'agua', M.agua != null ? num(M.agua, 0) : '—', 'm³', M.aguaMedia != null ? `media ${num(M.aguaMedia, 0)} m³/d` : 'sin datos de caudal')}
+        ${t('Energía media', lv(M.kwh != null && umb.kwh ? (M.kwh > umb.kwh.r ? 'bad' : M.kwh > umb.kwh.a ? 'warn' : 'ok') : null), M.kwh != null ? num(M.kwh, 2) : '—', 'kWh/m³', M.kwhTotal != null ? `${num(M.kwhTotal, 0)} kWh en el mes` : 'sin datos de energía')}
+        ${t('Fango retirado', 'fango', M.toneladas != null ? num(M.toneladas, 1) : '—', M.toneladas != null ? 't' : '', M.toneladas != null ? `${M.retiradas} retirada${M.retiradas > 1 ? 's' : ''}${M.seqMedia != null ? ` · sequedad media ${num(M.seqMedia, 1)} %` : ''}` : 'añade «Fango retirado (t)» en el Excel', '/procedimientos/sequedad')}
+        ${t('No conformidades', ncCl, M.nc ? String(M.nc.abiertas) : '—', M.nc ? (M.nc.abiertas === 1 ? 'abierta' : 'abiertas') : '', M.nc ? `${M.nc.mes} en el mes${M.nc.mes ? ` · ${M.nc.cerradasMes} cerrada${M.nc.cerradasMes === 1 ? '' : 's'}` : ''}` : 'sin acceso', M.nc ? '/no-conformidades' : '')}
+        ${t('Rendimiento DQO', rdCl, M.rendDqo != null ? num(M.rendDqo, 1) : '—', M.rendDqo != null ? '%' : '', M.rendDqo != null ? `medio del mes${M.rendMin != null ? ` · mínimo ${M.rendMin} %` : ''}` : 'sin analíticas este mes', '/analiticas')}
+      </div>
+    </section>`;
+
+    this.$('[data-cuerpo]').innerHTML = `<div class="sc-grid">${izq}${centro}${der}</div>${abajo}`;
   }
 }
