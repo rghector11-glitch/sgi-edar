@@ -20,8 +20,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Modo integrado en la Sala de control: sin menús propios, encuadre fijo de toda la planta y etiquetas grandes */
 body.embed .cab, body.embed .barra, body.embed .ley, body.embed .ficha{display:none!important}
 body.embed .etq{padding:8px 12px 9px;border-left:4px solid var(--line);cursor:pointer}
-body.embed .etq::after{height:calc(7px + var(--abajo, 0px));bottom:calc(-7px - var(--abajo, 0px));background:rgba(232,238,245,.55)}
-body.embed .etq::before{content:"";position:absolute;left:50%;top:calc(-1 * var(--arriba, 0px));width:1px;height:var(--arriba, 0px);background:rgba(232,238,245,.55)}
+body.embed .etq{transform-origin:0 0}
+body.embed .etq::after{display:none}
+.guias{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+body.embed .guias{display:block}
+.guias line{stroke:rgba(232,238,245,.5);stroke-width:1.2;stroke-dasharray:3 3}
+.guias circle{fill:#e8eef5;stroke:#0a1420;stroke-width:1.5}
 body.embed .etq b{font-size:16px}
 body.embed .etq span{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;max-width:330px}
 body.embed .etq span i{font-style:normal;display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
@@ -651,34 +655,62 @@ const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 capa.innerHTML = ETAPAS.map((e) => `<div class="etq${e.fango ? ' fango' : ''}" data-id="${e.id}" tabindex="0" role="button" aria-label="${esc(e.t)}"><b>${esc(e.et || e.t)}</b><span>${e.d.slice(0, 1).map(([k, val]) => `${esc(k)} <em class="num">${esc(val)}</em>`).join('')}</span></div>`).join('');
 const etqs = ETAPAS.map((e) => ({ e, el: capa.querySelector(`[data-id="${e.id}"]`), v: new THREE.Vector3(...e.p) }));
 function colocarEtiquetas() {
-  const puestas = [];
-  etqs.map(({ e, el, v: p }) => {
+  if (EMBED) { colocarEnBandas(); return; }
+  etqs.forEach(({ e, el, v: p }) => {
     tmp.copy(p).project(camera);
     const oculta = tmp.z > 1 || Math.abs(tmp.x) > 1.02 || Math.abs(tmp.y) > 1.02 || (e.fango ? !verFango : !verAgua);
     el.classList.toggle('oculta', oculta);
-    return { el, oculta, n: el.querySelectorAll('i').length + (e.id === 'decantador' ? 1.5 : 0), x: (tmp.x * 0.5 + 0.5) * W(), y: (-tmp.y * 0.5 + 0.5) * H() - 8 };
-  }).sort((a, b) => (EMBED ? b.n - a.n : 0) || b.y - a.y).forEach((q) => { // primero las que tienen más datos, en su sitio
-    // En la vista fija, si una etiqueta pisa a otra se sube hasta dejar hueco
-    if (EMBED && !q.oculta) {
-      const w = q.el.offsetWidth, h = q.el.offsetHeight, y0 = q.y;
-      // Sube hasta dejar hueco; si se sale por arriba, baja por debajo de la que estorba
-      let bajando = false;
-      q.y = Math.max(q.y, h + 4);
-      for (let k = 0; k < 20; k++) {
-        const choca = puestas.find((r) => Math.abs(r.x - q.x) < (r.w + w) / 2 + 4 && q.y > r.y - r.h - 4 && q.y - h < r.y + 4);
-        if (!choca) break;
-        const arriba = choca.y - choca.h - 6;
-        if (!bajando && arriba - h >= 4) q.y = arriba;
-        else { bajando = true; q.y = choca.y + h + 6; }
-      }
-      q.y = Math.min(q.y, H() - 4); // ni por debajo del borde inferior
-      puestas.push({ x: q.x, y: q.y, w, h });
-      // Línea guía hasta la instalación cuando la etiqueta ha tenido que apartarse
-      q.el.style.setProperty('--abajo', Math.max(0, y0 - q.y) + 'px');
-      q.el.style.setProperty('--arriba', Math.max(0, q.y - h - y0) + 'px');
-    }
-    q.el.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)`;
+    el.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * W()}px, ${(-tmp.y * 0.5 + 0.5) * H() - 8}px) translate(-50%, -100%)`;
   });
+}
+
+// Vista fija (Sala de control): las etiquetas van en franjas por encima y por debajo de la planta,
+// para no tapar las instalaciones, y una línea fina une cada una con su instalación.
+const guias = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+guias.setAttribute('class', 'guias'); document.body.insertBefore(guias, capa);
+let tamEtq = null, medidas = 0; // tamaños de las etiquetas (se vuelven a medir cada poco: cambian con datos, letra y tamaño)
+const pantalla = (x, y, z) => { tmp.set(x, y, z).project(camera); return [(tmp.x * 0.5 + 0.5) * W(), (-tmp.y * 0.5 + 0.5) * H()]; };
+function colocarEnBandas() {
+  if (!tamEtq || ++medidas % 30 === 0) tamEtq = etqs.map(({ el }) => [el.offsetWidth, el.offsetHeight]);
+  // Silueta de la planta en pantalla (muro perimetral)
+  let arriba = Infinity, abajo = -Infinity;
+  [[MX0, MZ0], [MX1, MZ0], [MX0, MZ1], [MX1, MZ1]].forEach(([x, z]) => [0, 3].forEach((y) => { const [, sy] = pantalla(x, y, z); arriba = Math.min(arriba, sy); abajo = Math.max(abajo, sy); }));
+  const items = etqs.map(({ e, el }, i) => {
+    const [ax, ay] = pantalla(e.p[0], e.p[1] - 2, e.p[2]);
+    return { e, el, ax, ay, w: tamEtq[i][0], h: tamEtq[i][1], sup: !e.fango };
+  });
+  const sep = 12, M = 6, ancho = W() - 2 * M;
+  const lineas = [];
+  // Las de agua con datos van arriba; las de fangos y las que solo llevan nombre, abajo (allí sobra sitio)
+  items.forEach((q) => { q.sup = !q.e.fango && q.el.querySelector('i') != null; });
+  [true, false].forEach((sup) => {
+    const grupo = items.filter((q) => q.sup === sup).sort((a, b) => a.ax - b.ax);
+    // Si no caben en una fila, se reparten en filas alternas para que cada fila siga ordenada de izquierda a derecha
+    const total = grupo.reduce((t, q) => t + q.w + sep, 0);
+    const nf = Math.max(1, Math.ceil(total / ancho));
+    let base = 0;
+    for (let f = 0; f < nf; f++) {
+      const fila = grupo.filter((_, i) => i % nf === f);
+      // Colocación en una línea: lo más cerca posible de su instalación sin pisarse ni salirse
+      let x = -Infinity;
+      fila.forEach((q) => { q.x = Math.max(q.ax - q.w / 2, x, M); x = q.x + q.w + sep; });
+      let fin = W() - M;
+      for (let i = fila.length - 1; i >= 0; i--) { const q = fila[i]; q.x = Math.min(q.x, fin - q.w); fin = q.x - sep; }
+      // Cada fila se apoya en la anterior según su altura real
+      const alto = Math.max(...fila.map((q) => q.h));
+      const top0 = sup ? (f === 0 ? arriba - 12 : base) - alto : (f === 0 ? abajo + 12 : base);
+      base = sup ? top0 - 8 : top0 + alto + 8;
+      fila.forEach((q) => {
+        const top = sup ? top0 + (alto - q.h) : top0;
+        const y = Math.max(M, Math.min(top, H() - q.h - M));
+        q.el.classList.remove('oculta');
+        q.el.style.transform = `translate(${q.x}px, ${y}px)`;
+        const cx = q.x + q.w / 2, cy = sup ? y + q.h : y;
+        lineas.push(`<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${q.ax.toFixed(1)}" y2="${q.ay.toFixed(1)}"/><circle cx="${q.ax.toFixed(1)}" cy="${q.ay.toFixed(1)}" r="3.5"/>`);
+      });
+    }
+  });
+  guias.innerHTML = lineas.join('');
 }
 
 // ── Ficha de la etapa y vuelo de cámara ──
@@ -754,7 +786,7 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
   renderer.domElement.style.cursor = ray.intersectObjects(clic, false).length ? 'pointer' : 'grab';
 });
 
-addEventListener('resize', () => { camera.aspect = W() / H(); camera.fov = W() < H() ? 62 : 42; camera.updateProjectionMatrix(); renderer.setSize(W(), H()); if (EMBED) encuadrar(); });
+addEventListener('resize', () => { camera.aspect = W() / H(); camera.fov = W() < H() ? 62 : 42; camera.updateProjectionMatrix(); renderer.setSize(W(), H()); if (EMBED) { encuadrar(); tamEtq = null; } });
 
 // ── Modo integrado: encuadre fijo de todo el sistema, datos reales desde la app ──
 function avisarApp(id) { if (id && parent !== window) parent.postMessage({ tipo: 'sgi-etapa', id }, location.origin); }
@@ -767,7 +799,7 @@ function encuadrar() {
   caja[0].forEach((x) => caja[1].forEach((y) => caja[2].forEach((z) => esquinas.push(new THREE.Vector3(x, y, z)))));
   const cabe = (d) => {
     camera.position.copy(centro).addScaledVector(dir, d); camera.lookAt(centro); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
-    return esquinas.every((p) => { tmp.copy(p).project(camera); return Math.abs(tmp.x) < 0.98 && tmp.y > -0.97 && tmp.y < 0.66; });
+    return esquinas.every((p) => { tmp.copy(p).project(camera); return Math.abs(tmp.x) < 0.98 && tmp.y > -0.6 && tmp.y < 0.5; });
   };
   let a = 10, b = 400;
   for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (cabe(m)) b = m; else a = m; }
@@ -775,6 +807,7 @@ function encuadrar() {
 }
 const NIVELES = { ok: 'ok', warn: 'warn', bad: 'bad' };
 function pintarEtiquetas(lista) {
+  tamEtq = null;
   const porId = Object.fromEntries((lista || []).map((x) => [x.id, x]));
   etqs.forEach(({ e, el }) => {
     const x = porId[e.id], vals = (x && x.valores) || [];
@@ -790,7 +823,7 @@ if (EMBED) {
   addEventListener('message', (ev) => {
     if (ev.origin !== location.origin || !ev.data) return;
     if (ev.data.tipo === 'sgi-datos') pintarEtiquetas(ev.data.etiquetas);
-    if (ev.data.tipo === 'sgi-modo') document.body.classList.toggle('grande', !!ev.data.grande);
+    if (ev.data.tipo === 'sgi-modo') { document.body.classList.toggle('grande', !!ev.data.grande); tamEtq = null; }
   });
   if (parent !== window) parent.postMessage({ tipo: 'sgi-listo' }, location.origin);
 }
