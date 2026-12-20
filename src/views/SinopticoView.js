@@ -203,14 +203,13 @@ export class SinopticoView extends View {
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Recirculación externa</title>${ficha(560, 430, 150, 'Recirculación', R?.ir, '% de Q', RE.ir, 0)}</g>
       <g class="sn-et" data-ir="/reactor" tabindex="0"><title>Purga de fangos</title>${ficha(620, 482, 150, 'Purga', R?.qPur, 'm³/d', null, 0)}</g>
 
-      <g class="sn-et sn-arq ${lv(estCal)}" data-ir="/analiticas" tabindex="0"><title>Arqueta de salida · detalle en la columna izquierda</title>
+      <g class="sn-et sn-arq ${lv(estCal)}" data-ir="/analiticas" tabindex="0"><title>Arqueta de salida · ver Control de calidad</title>
         <rect class="sn-caja ${lv(estCal)}" x="945" y="140" width="235" height="180" rx="14"/>
         <text class="sn-t" x="1062" y="168">Arqueta de salida</text>
         <circle class="sn-arq-c" cx="1062" cy="212" r="22"/>
         <text class="sn-arq-g" x="1062" y="220">${estCal === 'bad' ? '!' : estCal === 'warn' ? '!' : estCal === 'ok' ? '✓' : '—'}</text>
         <text class="sn-arq-t" x="1062" y="262">${e(arqTxt.length > 30 ? arqTxt.slice(0, 29) + '…' : arqTxt)}</text>
-        <text class="sn-mini" x="1062" y="290">${C ? `Analítica del ${fechaCorta(C.fecha)}` : ''}</text>
-        <text class="sn-mini" x="1062" y="308">detalle a la izquierda</text>
+        <text class="sn-mini" x="1062" y="296">${C ? `Analítica del ${fechaCorta(C.fecha)}` : ''}</text>
       </g>
 
       <g class="sn-et"><rect class="sn-caja fango" x="845" y="455" width="140" height="90" rx="12"/><text class="sn-t" x="915" y="481">Espesador</text>
