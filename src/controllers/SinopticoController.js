@@ -41,6 +41,8 @@ export class SinopticoController extends Controller {
     this.elegida = !!params?.query?.fecha; // los avisos de «dato anterior» solo si se eligió una fecha
     this.rotar = this.lineas.length > 1 && leerPref('rotar', true);
     this.sonido = leerPref('sonido', true);
+    this.vista3d = leerPref('vista3d', false);
+    this.monitor = false;
     this.vistos = {};          // alarmas ya conocidas por línea (para sonar solo con las nuevas)
     this.vistosGlobal = null;  // alarmas del centro de avisos ya conocidas
     this.restante = ROTAR_S;
@@ -52,9 +54,12 @@ export class SinopticoController extends Controller {
       rotar: () => { this.rotar = !this.rotar; guardarPref('rotar', this.rotar); this.restante = ROTAR_S; this.tick(); },
       sonido: () => { this.sonido = !this.sonido; guardarPref('sonido', this.sonido); this.view.setSonido(this.sonido); if (this.sonido) this.pitar(1); },
       completa: () => this.view.pantallaCompleta(),
+      vista: (v) => { this.vista3d = v === '3d'; guardarPref('vista3d', this.vista3d); this.view.setVista(this.vista3d); if (this.datos) this.pintar(); },
+      // Modo monitor: pantalla completa con la maqueta 3D encuadrando toda la planta, para verla de lejos
+      monitor: (on) => { this.monitor = typeof on === 'boolean' ? on : !this.monitor; if (this.datos) this.pintar(); this.view.setMonitor(this.monitor); },
       ir: (ruta) => this.ctx.router.go(ruta),
     });
-    this.view.render({ lineas: this.lineas, linea: this.linea, fecha: this.fecha, hoy: isoDate(), rotar: this.rotar, sonido: this.sonido, multi: this.lineas.length > 1 });
+    this.view.render({ lineas: this.lineas, linea: this.linea, fecha: this.fecha, hoy: isoDate(), rotar: this.rotar, sonido: this.sonido, multi: this.lineas.length > 1, vista3d: this.vista3d });
 
     this._onAvisos = () => this.avisosCambiados();
     window.addEventListener('sgi:avisos', this._onAvisos);
@@ -265,7 +270,7 @@ export class SinopticoController extends Controller {
       if (antes && [...malas].some((k) => !antes.has(k))) this.pitar();
       this.vistos[d.linea?.id] = malas;
     }
-    this.view.renderSala({ ...d, alertas, hoy: this.hoyToca(), estadoLineas, sonido: this.sonido });
+    this.view.renderSala({ ...d, alertas, hoy: this.hoyToca(), estadoLineas, sonido: this.sonido, vista3d: this.vista3d || this.monitor });
   }
 
   /** Aviso sonoro corto (dos tonos, tres veces). */

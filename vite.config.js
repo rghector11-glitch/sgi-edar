@@ -13,7 +13,7 @@ const CSP = [
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https://*.tile.openstreetmap.org",
   "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com",
-  "frame-src https://*.firebaseapp.com",
+  "frame-src 'self' https://*.firebaseapp.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",

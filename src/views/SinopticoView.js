@@ -7,6 +7,25 @@ const lv = (n) => (n === 'bad' ? 'bad' : n === 'warn' ? 'warn' : n === 'ok' ? 'o
 const nivelCal = (estado) => (estado === 'incumple' || estado === 'alarma' ? 'bad' : estado === 'vigilar' ? 'warn' : estado === 'ok' ? 'ok' : null);
 const GLIFO = { ok: '●', warn: '▲', bad: '⛔', nd: '○' };
 const uCorta = (u) => String(u || '').split(' ')[0];
+// Módulo que abre cada etapa de la maqueta 3D al pulsarla
+const RUTA_3D = { entrada: '/analiticas', reactor: '/reactor', decantador: '/reactor', recirc: '/reactor', purga: '/reactor', arqueta: '/analiticas', centrifuga: '/procedimientos/sequedad', silo: '/procedimientos/sequedad' };
+/** Valores de cada etapa para las etiquetas de la maqueta 3D: [nombre, valor, nivel]. */
+function etiquetas3d({ R, RE, C, P, estCal, incumplen, F, M }) {
+  const n = (v, d, u) => (v == null || Number.isNaN(Number(v)) ? null : `${num(Number(v), d)}${u ? ' ' + u : ''}`);
+  const peor = (vals) => (vals.some((x) => x[2] === 'bad') ? 'bad' : vals.some((x) => x[2] === 'warn') ? 'warn' : vals.some((x) => x[2] === 'ok') ? 'ok' : null);
+  const fila = (id, vals) => { const v = vals.filter((x) => x[1] != null); return { id, valores: v, nivel: peor(v) }; };
+  const p = (id, t) => { const x = P[id]; return x ? [t, n(x.salida, x.decimales ?? 0, uCorta(x.unidad)), nivelCal(x.estado)] : [t, null]; };
+  return [
+    fila('entrada', [['Caudal', n(R?.q, 0, 'm³/d')], ['DQO', n(Number(C?.entrada?.dqo) || null, 0, 'mg/L')]]),
+    fila('reactor', [['O₂', n(R?.od, 1, 'mg/L'), RE.od], ['SS', n(R?.mlss, 0, 'mg/L'), RE.mlss], ['Edad', n(R?.edad, 1, 'd'), RE.edad], ['IVF', n(R?.ivf, 0, 'mL/g'), RE.ivf]]),
+    fila('decantador', [['Lecho', n(R?.lecho, 0, '%')]]),
+    fila('arqueta', [['Estado', C ? (incumplen.length ? 'No conforme' : estCal === 'warn' ? 'Aviso' : 'Conforme') : null, estCal], p('dqo', 'DQO'), p('sst', 'SS'), ...(incumplen.length ? [[incumplen.join(', '), 'supera', 'bad']] : [])]),
+    fila('recirc', [['Recirc.', n(R?.ir, 0, '%'), RE.ir]]),
+    fila('purga', [['Purga', n(R?.qPur, 0, 'm³/d')]]),
+    fila('centrifuga', [['Sequedad', n(F?.sequedad, 1, '%'), F?.nivel]]),
+    fila('silo', [['Este mes', M?.toneladas != null ? `${num(M.toneladas, 1)} t` : null]]),
+  ];
+}
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 /**
@@ -26,7 +45,7 @@ function ficha(x, y, w, etiqueta, valor, unidad, n, dec = 1) {
  * alertas, energía y lo que toca hoy a la derecha, y el resumen del mes abajo.
  */
 export class SinopticoView extends View {
-  render({ lineas, linea, fecha, hoy, rotar, sonido, multi }) {
+  render({ lineas, linea, fecha, hoy, rotar, sonido, multi, vista3d }) {
     this.root.innerHTML = this.html`
       <div class="sc" data-sc>
         <div class="sc-top">
@@ -41,7 +60,9 @@ export class SinopticoView extends View {
               <button class="btn btn-ghost btn-sm" data-hoy ${fecha >= hoy ? 'hidden' : ''}>Hoy</button>
             </div>
             <button class="icon-btn" data-sonido title="${sonido ? 'Aviso sonoro activado' : 'Aviso sonoro desactivado'}" aria-label="Aviso sonoro">${raw(icon(sonido ? 'sonido' : 'mudo', 18))}</button>
+            <div class="sc-seg" role="group" aria-label="Tipo de vista"><button data-vista="2d" class="${vista3d ? '' : 'on'}">Esquema</button><button data-vista="3d" class="${vista3d ? 'on' : ''}">3D</button></div>
             <button class="icon-btn" data-completa title="Pantalla completa (Esc para salir)" aria-label="Pantalla completa">${raw(icon('expandir', 18))}</button>
+            <button class="btn btn-sm sc-mon" data-monitor title="Vista fija de toda la planta para dejarla en una pantalla y verla de lejos">${raw(icon('flujo', 16))}<span>Modo monitor</span></button>
           </div>
           <div class="sc-reloj"><b data-hora>--:--</b><small data-hoytxt></small></div>
         </div>
@@ -56,6 +77,20 @@ export class SinopticoView extends View {
     this.on('click', '[data-rotar]', () => this.fire('rotar'));
     this.on('click', '[data-sonido]', () => this.fire('sonido'));
     this.on('click', '[data-completa]', () => this.fire('completa'));
+    this.on('click', '[data-vista]', (ev, b) => this.fire('vista', b.dataset.vista));
+    this.on('click', '[data-monitor]', () => this.fire('monitor'));
+    // Mensajes de la maqueta 3D (misma web): lista para recibir datos, o pulsaron una etapa
+    this._onMsg = (ev) => {
+      const fr = this.$('iframe.sc-3d');
+      if (ev.origin !== location.origin || !fr || ev.source !== fr.contentWindow || !ev.data) return;
+      if (ev.data.tipo === 'sgi-listo') this.enviar3d();
+      if (ev.data.tipo === 'sgi-etapa' && RUTA_3D[ev.data.id]) this.fire('ir', RUTA_3D[ev.data.id]);
+    };
+    window.addEventListener('message', this._onMsg);
+    this._onFs = () => { if (!document.fullscreenElement && this.$('[data-sc]')?.classList.contains('monitor')) this.fire('monitor', false); };
+    document.addEventListener('fullscreenchange', this._onFs);
+    this._onKey = (ev) => { if (ev.key === 'Escape' && this.$('[data-sc]')?.classList.contains('monitor')) this.fire('monitor', false); };
+    document.addEventListener('keydown', this._onKey);
     this.on('keydown', '[data-ir]', (ev, el) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.fire('ir', el.dataset.ir); } });
   }
 
@@ -222,12 +257,10 @@ export class SinopticoView extends View {
       <path class="sn-tubo f" d="M1105 552 V575"/><path class="sn-flujo f" d="M1105 552 V572" marker-end="url(#snFlechaF)"/>
       <text class="sn-mini dest" x="1105" y="${H - 6}">Silo → gestor de residuos</text>
     </svg>`;
-    const centro = `<section class="card sc-col sc-proc">
+    const cabProc = `
       <div class="sc-h"><h3>Proceso · ${e(linea?.nombre || 'Planta')}</h3>
         <small>${dia ? `Datos del ${fechaLarga(dia)}${atrasado(dia) ? ` <span class="sn-atras">(no hay del ${fechaCorta(fecha)}; se muestra el último anterior)</span>` : ''}` : `Sin datos del proceso en los 30 días anteriores al ${fechaCorta(fecha)}`} · toca una etapa para abrir su módulo</small>
-        <div class="sn-leyenda"><span class="ok"></span>en banda<span class="warn"></span>aviso<span class="bad"></span>alarma<span class="nd"></span>sin dato</div></div>
-      <p class="sn-desliza">Desliza el esquema hacia los lados →</p><div class="sn-wrap">${svg}</div>
-    </section>`;
+        <div class="sn-leyenda"><span class="ok"></span>en banda<span class="warn"></span>aviso<span class="bad"></span>alarma<span class="nd"></span>sin dato</div></div>`;
 
     // ── Derecha: alertas, energía, hoy toca ──
     const MAX = 4;
@@ -268,6 +301,47 @@ export class SinopticoView extends View {
       </div>
     </section>`;
 
-    this.$('[data-cuerpo]').innerHTML = `<div class="sc-grid">${izq}${centro}${der}</div>${abajo}`;
+    const cuerpo = this.$('[data-cuerpo]');
+    if (!cuerpo.querySelector('.sc-grid')) cuerpo.innerHTML = `<div class="sc-grid"><div class="sc-dc" data-izq></div><section class="card sc-col sc-proc"><div data-proch></div><div class="sc-procc" data-procc></div></section><div class="sc-dc" data-der></div></div><div data-mes></div>`;
+    this.$('[data-izq]').innerHTML = izq;
+    this.$('[data-der]').innerHTML = der;
+    this.$('[data-mes]').innerHTML = abajo;
+    this.$('[data-proch]').innerHTML = cabProc;
+    const procc = this.$('[data-procc]');
+    if (d.vista3d) {
+      // La maqueta se crea una sola vez; después solo se le mandan los datos nuevos
+      if (!procc.querySelector('iframe.sc-3d')) procc.innerHTML = `<iframe class="sc-3d" src="${import.meta.env.BASE_URL}sala3d/index.html?embed=1" title="Maqueta 3D de la planta" loading="eager"></iframe>`;
+      this._datos3d = etiquetas3d({ R, RE, C, P, estCal, incumplen, F, M, E });
+      this.enviar3d();
+    } else {
+      procc.innerHTML = `<p class="sn-desliza">Desliza el esquema hacia los lados →</p><div class="sn-wrap">${svg}</div>`;
+    }
+  }
+
+  /** Manda a la maqueta 3D los valores y el tamaño de letra (monitor = para leer de lejos). */
+  enviar3d() {
+    const fr = this.$('iframe.sc-3d');
+    if (!fr?.contentWindow || !this._datos3d) return;
+    fr.contentWindow.postMessage({ tipo: 'sgi-datos', etiquetas: this._datos3d }, location.origin);
+    fr.contentWindow.postMessage({ tipo: 'sgi-modo', grande: !!this.$('[data-sc]')?.classList.contains('monitor') }, location.origin);
+  }
+
+  setVista(vista3d) { this.$$('[data-vista]').forEach((b) => b.classList.toggle('on', (b.dataset.vista === '3d') === vista3d)); }
+
+  setMonitor(on) {
+    const sc = this.$('[data-sc]');
+    sc?.classList.toggle('monitor', on);
+    const b = this.$('[data-monitor] span'); if (b) b.textContent = on ? 'Salir del monitor' : 'Modo monitor';
+    if (on && !document.fullscreenElement) sc?.requestFullscreen?.().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {});
+    this.enviar3d();
+  }
+
+  destroy() {
+    window.removeEventListener('message', this._onMsg);
+    document.removeEventListener('fullscreenchange', this._onFs);
+    document.removeEventListener('keydown', this._onKey);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {});
+    super.destroy?.();
   }
 }

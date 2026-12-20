@@ -219,3 +219,36 @@
 @media (prefers-reduced-motion: reduce) { .sc-alarma.bad, .sc-dot.bad, .sn-arq.bad .sn-arq-c { animation: none; } }
 @media (max-width: 1500px) { .sc:not(:fullscreen) .sc-reloj { display: none; } }
 @media (max-width: 900px) { .sn-wrap { align-items: flex-start; } .sn-svg { min-width: 700px; max-height: none; } }
+
+/* ── Vista 3D y modo monitor ── */
+.sc-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.sc-seg button { height: 34px; padding: 0 12px; border: 0; background: var(--surface); color: var(--mute); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+.sc-seg button.on { background: color-mix(in srgb, var(--brand-500) 14%, var(--surface)); color: var(--brand-600); }
+.sc-mon { display: inline-flex; align-items: center; gap: 6px; }
+.sc-dc { display: contents; }
+.sc-procc { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.sc-3d { display: block; width: 100%; flex: 1; border: 0; height: clamp(420px, 62vh, 760px); border-radius: 0 0 var(--r) var(--r); background: #0a1420; }
+@media (min-width: 1800px) { .sc-proc .sc-3d { height: auto; min-height: 560px; } }
+
+.sc.monitor { position: fixed; inset: 0; z-index: 60; background: var(--bg); padding: 14px 18px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.sc.monitor .sn-fecha, .sc.monitor .sc-seg, .sc.monitor [data-completa], .sc.monitor .sn-leyenda, .sc.monitor .sn-desliza { display: none; }
+.sc.monitor .sc-reloj { display: flex !important; }
+.sc.monitor .sc-reloj b { font-size: 34px; }
+.sc.monitor [data-cuerpo] { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.sc.monitor .sc-grid { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "proc arq" "proc al"; }
+.sc.monitor .sc-proc { grid-area: proc; grid-column: auto; order: 0; min-height: 0; }
+.sc.monitor .sc-proc .sc-h { padding-bottom: 6px; }
+.sc.monitor .sc-proc .sc-h small { display: none; }
+.sc.monitor .sc-3d { flex: 1; height: 100%; aspect-ratio: auto; max-height: none; }
+.sc.monitor .sc-arq { grid-area: arq; }
+.sc.monitor .sc-arq .sc-rend { display: none; }
+.sc.monitor .sc-fila { padding: 6px 8px; }
+.sc.monitor .sc-fv b { font-size: 24px; }
+.sc.monitor .sc-der { grid-area: al; grid-column: auto; display: flex; flex-direction: column; min-height: 0; }
+.sc.monitor .sc-der > :not(:first-child) { display: none; }
+.sc.monitor .sc-der > :first-child { flex: 1; min-height: 0; overflow: hidden; }
+.sc.monitor .sc-al b { font-size: 16px; }
+.sc.monitor .sc-mes { margin-top: 0; padding: 10px 18px 12px; }
+.sc.monitor .sc-mt b { font-size: 30px; }
+.sc.monitor .sc-alarma b { font-size: 19px; }
+@media (max-width: 1100px) { .sc.monitor .sc-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "proc"; } .sc.monitor .sc-arq, .sc.monitor .sc-der { display: none; } }

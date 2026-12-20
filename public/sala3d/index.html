@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sinóptico 3D de la depuradora</title>
+<meta name="claude:search" content="Maqueta 3D interactiva de una depuradora de aguas residuales: entrada, pretratamiento, reactor biológico, decantador, arqueta de salida y línea de fangos con espesador, centrífuga y silo. El agua y el fango circulan como partículas por las tuberías. Se puede girar, acercar, pulsar cada etapa para ver sus datos y lanzar un recorrido guiado. La planta está rodeada por un muro con acceso y barrera, dentro de un polígono industrial con naves, depósitos y chimenea, junto a una playa de piedras. Estilo sala de control nocturna, tipo gemelo digital.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a1420;--glass:rgba(16,29,44,.86);--line:#26384d;--ink:#e8eef5;--mute:#a9b8c9;--brand:#4cc3f0;--ok:#3ddc97;--warn:#f5b83d;--crit:#ff7a7a;--fango:#c9a46b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* Modo integrado en la Sala de control: sin menús propios, encuadre fijo de toda la planta y etiquetas grandes */
+body.embed .cab, body.embed .barra, body.embed .ley, body.embed .ficha{display:none!important}
+body.embed .etq{padding:8px 12px 9px;border-left:4px solid var(--line);cursor:pointer}
+body.embed .etq::after{height:calc(7px + var(--abajo, 0px));bottom:calc(-7px - var(--abajo, 0px));background:rgba(232,238,245,.55)}
+body.embed .etq::before{content:"";position:absolute;left:50%;top:calc(-1 * var(--arriba, 0px));width:1px;height:var(--arriba, 0px);background:rgba(232,238,245,.55)}
+body.embed .etq b{font-size:16px}
+body.embed .etq span{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;max-width:330px}
+body.embed .etq span i{font-style:normal;display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+body.embed .etq em{font-size:17px}
+body.embed .etq.n-ok{border-left-color:var(--ok)}
+body.embed .etq.n-warn{border-left-color:var(--warn)}
+body.embed .etq.n-bad{border-left-color:var(--crit);animation:latido 1.4s ease-in-out infinite}
+body.embed .etq.solo{opacity:.75}
+body.embed .etq.solo b{font-size:14px}
+body.embed em.warn{color:var(--warn)} body.embed em.bad{color:var(--crit)} body.embed em.ok{color:var(--ok)}
+body.grande .etq b{font-size:19px} body.grande .etq span{font-size:15px;max-width:420px} body.grande .etq em{font-size:21px}
+@keyframes latido{50%{box-shadow:0 0 0 6px rgba(255,122,122,.28)}}
+</style>
+</head>
+<body>
+
+<style>
+#escena{position:fixed;inset:0}
+#escena canvas{display:block}
+.cab{position:fixed;top:16px;left:16px;right:16px;display:flex;gap:14px;align-items:flex-start;pointer-events:none;flex-wrap:wrap}
+.cab > *{pointer-events:auto}
+.tit{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:12px 16px;backdrop-filter:blur(8px)}
+.tit h1{margin:0;font:700 22px/1.1 "Barlow Semi Condensed",Barlow,sans-serif}
+.tit p{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.estado{display:flex;align-items:center;gap:8px;margin-left:auto;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;backdrop-filter:blur(8px)}
+.estado i{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+#cargando{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
+</style>
+<div id="escena"></div>
+<div id="cargando">Cargando la maqueta 3D…</div>
+<div class="cab">
+  <div class="tit"><h1>Sinóptico 3D de la depuradora</h1><p>Arrastra para girar · rueda o pellizco para acercar · pulsa una etapa · datos de ejemplo</p></div>
+  <div class="estado"><i></i><span>Línea principal · efluente conforme</span></div>
+</div>
+
+<style>
+.etq{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:auto;background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:6px 10px 7px;white-space:nowrap;backdrop-filter:blur(6px);transition:opacity .2s,border-color .2s;cursor:pointer}
+.etq::after{content:"";position:absolute;left:50%;bottom:-7px;width:1px;height:7px;background:var(--line)}
+.etq b{display:block;font-size:13px;font-weight:700}
+.etq span{display:flex;gap:10px;font-size:12px;color:var(--mute)}
+.etq em{font-style:normal;color:var(--ink);font-weight:700}
+.etq.fango b{color:var(--fango)}
+.etq.on{border-color:var(--brand)}
+.etq.oculta{opacity:0;pointer-events:none}
+.etq:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+</style>
+<div id="etiquetas"></div>
+
+<style>
+.ficha{position:fixed;right:16px;top:96px;width:min(340px,calc(100vw - 32px));background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:16px 18px;backdrop-filter:blur(10px);transition:transform .3s,opacity .3s}
+.ficha.cerrada{transform:translateX(24px);opacity:0;pointer-events:none}
+.ficha small{color:var(--brand);font-weight:600;font-size:13px}
+.ficha h2{margin:2px 0 6px;font:700 24px/1.1 "Barlow Semi Condensed",Barlow,sans-serif}
+.ficha p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.ficha dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:0 0 14px}
+.ficha dt{color:var(--mute);font-size:14px}
+.ficha dd{margin:0;font-size:19px;font-weight:700;text-align:right}
+.ficha dd.ok{color:var(--ok)}.ficha dd.warn{color:var(--warn)}
+.ficha .acc{display:flex;gap:8px}
+.ficha .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:10px;border:0;background:none;color:var(--mute);font-size:20px}
+.bt{height:44px;padding:0 14px;border-radius:11px;border:1px solid var(--line);background:#172739;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.bt:hover{border-color:var(--brand)}
+.bt.on{background:#0f3346;border-color:var(--brand);color:var(--brand)}
+.bt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (max-width:700px){.ficha{top:auto;bottom:84px;right:16px}}
+</style>
+<aside class="ficha cerrada" id="ficha" aria-live="polite">
+  <button class="x" id="cerrar" aria-label="Cerrar">×</button>
+  <small id="fPaso"></small>
+  <h2 id="fTit"></h2>
+  <p id="fTxt"></p>
+  <dl id="fDatos"></dl>
+  <div class="acc"><button class="bt" id="fAnt">‹ Anterior</button><button class="bt" id="fSig">Siguiente etapa ›</button></div>
+</aside>
+
+<style>
+.barra{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:8px;backdrop-filter:blur(8px);max-width:calc(100vw - 32px)}
+.ley{position:fixed;left:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+.ley span{display:flex;align-items:center;gap:8px}
+.ley i{width:22px;height:4px;border-radius:4px}
+@media (max-width:1100px){.ley{display:none}}
+@media (max-width:700px){.barra{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;left:16px;right:16px;transform:none}.barra .bt{flex:none;padding:0 11px;font-size:13px}.tit p{font-size:12px}}
+</style>
+<div class="barra">
+  <button class="bt" id="bTour">▶ Recorrido guiado</button>
+  <button class="bt on" id="bAgua" aria-pressed="true">Línea de agua</button>
+  <button class="bt on" id="bFango" aria-pressed="true">Línea de fangos</button>
+  <button class="bt" id="bPausa" aria-pressed="false">❚❚ Pausar flujo</button>
+  <button class="bt" id="bVista">Vista general</button>
+</div>
+<div class="ley">
+  <span><i style="background:#4cc3f0"></i>Agua residual / tratada</span>
+  <span><i style="background:#c9a46b"></i>Fango (recirculación y purga)</span>
+  <span><i style="background:#e8eef5"></i>Aire de las soplantes</span>
+</div>
+
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script>
+{
+// ?embed=1 → dentro de la Sala de control; &grande=1 → modo monitor (etiquetas para leer de lejos)
+const PARAMS = new URLSearchParams(location.search);
+const EMBED = PARAMS.has('embed');
+document.body.classList.toggle('embed', EMBED);
+document.body.classList.toggle('grande', PARAMS.has('grande'));
+// ── Etapas: datos de ejemplo, posición de la etiqueta y punto de vista de la cámara ──
+const ETAPAS = [
+  { id: 'entrada', t: 'Arqueta de entrada', paso: 'Línea de agua · 1', txt: 'El agua residual llega por el colector a la arqueta de entrada. La reja de gruesos retiene trapos y sólidos grandes; el peine los sube al contenedor.', p: [-40, 3.2, -1.2], cam: [-43, 8, 10],
+    d: [['Caudal', '2.634 m³/d'], ['DQO entrada', '454 mg/L'], ['SS entrada', '261 mg/L']] },
+  { id: 'pretrat', et: 'Desarenador', t: 'Desarenador-desengrasador', paso: 'Línea de agua · 2', txt: 'Tras la reja de gruesos, dos rejas automáticas, una detrás de otra, suben los sólidos a dos tornillos compactadores que los descargan en contenedores. Después, las arenas se depositan en el fondo y la bomba del puente las aspira hasta su contenedor. Las grasas flotan en la zona tranquila y la rasqueta del puente las arrastra al concentrador. El puente va y viene a lo largo del canal. Por último, dos tambores de microtamices en alto afinan el agua antes de la homogeneización y dejan caer el residuo a sus contenedores.', p: [-27.5, 4.8, 0], cam: [-33, 9, 11],
+    d: [['Puente', 'en marcha', 'ok'], ['Reja de gruesos', 'en servicio', 'ok'], ['Rejas automáticas', '2 en servicio', 'ok'], ['Compactadores', 'a contenedores'], ['Microtamices', '2 en servicio', 'ok'], ['Arenas', 'a contenedor'], ['Grasas', 'al concentrador']] },
+  { id: 'homog', et: 'Homogeneización', t: 'Tanque de homogeneización', paso: 'Línea de agua · 3', txt: 'Amortigua las puntas de caudal y de carga. Los agitadores sumergibles mantienen el agua en movimiento para que no sedimente, y una bomba la envía con caudal constante al biológico.', p: [-16.5, 6, 0], cam: [-17, 14, 15],
+    d: [['Agitadores', '2 en marcha', 'ok'], ['Nivel', '68 %'], ['Bombeo al biológico', '110 m³/h']] },
+  { id: 'reactor', t: 'Reactor biológico', paso: 'Línea de agua · 4', txt: 'Las bacterias del fango activo degradan la materia orgánica. Dos soplantes, en el cuarto de enfrente, mandan el aire a los difusores del fondo de la zona óxica.', p: [-3, 6.2, 0], cam: [-3, 16, 20],
+    d: [['Oxígeno disuelto', '2,3 mg/L', 'ok'], ['SS reactor', '3.078 mg/L', 'ok'], ['Edad del fango', '20,3 d', 'ok'], ['Carga másica F/M', '0,103', 'ok'], ['IVF', '106 mL/g', 'ok'], ['Soplantes', '2 en marcha', 'ok']] },
+  { id: 'decantador', t: 'Decantador secundario', paso: 'Línea de agua · 5', txt: 'El fango sedimenta en el fondo y el agua clarificada rebosa por el vertedero perimetral. La rasqueta gira lentamente.', p: [12, 5.6, 0], cam: [16, 13, 15],
+    d: [['Lecho de fangos', '31 % altura', 'ok'], ['Carga de sólidos', '3,39 kg/m²·h']] },
+  { id: 'arqueta', t: 'Arqueta de salida', paso: 'Línea de agua · 6', txt: 'Punto de control del efluente antes del vertido. Aquí se toma la muestra para el RD 509.', p: [21, 4.4, 0], cam: [26, 8, 9],
+    d: [['DQO', '51 mg/L', 'ok'], ['SS', '13 mg/L', 'ok'], ['pH', '7,4', 'ok'], ['Estado', 'Conforme', 'ok']] },
+  { id: 'emisario', et: 'Emisario', t: 'Emisario submarino', paso: 'Línea de agua · 7', txt: 'El agua tratada sale de la arqueta, cruza la playa de piedras enterrada y continúa por el fondo marino, lastrada con bloques de hormigón. Al final, los difusores la reparten para que se diluya rápido en el mar.', p: [52, 0.8, 0], cam: [52, 10, 16],
+    d: [['Caudal vertido', '2.590 m³/d'], ['Difusores', '4 en servicio', 'ok'], ['Profundidad de salida', '−12 m']] },
+  { id: 'recirc', t: 'Recirculación', paso: 'Línea de fangos · 1', fango: true, txt: 'Parte del fango del decantador vuelve a la cabecera del reactor para mantener la biomasa.', p: [2, 2.6, 7.5], cam: [2, 9, 18],
+    d: [['Recirculación', '101 % de Q', 'ok']] },
+  { id: 'purga', t: 'Purga y espesador', paso: 'Línea de fangos · 2', fango: true, txt: 'El fango en exceso se purga y se concentra por gravedad en el espesador.', p: [8, 4.8, 14], cam: [6, 10, 23],
+    d: [['Purga', '48 m³/d'], ['Fango purgado', '325 kg SS/d']] },
+  { id: 'centrifuga', t: 'Centrífuga', paso: 'Línea de fangos · 3', fango: true, txt: 'Deshidrata el fango espesado con ayuda de polielectrolito.', p: [15, 4, 14], cam: [15, 8, 21],
+    d: [['Sequedad', '20,9 %', 'ok'], ['Media 30 días', '21,4 %']] },
+  { id: 'silo', t: 'Silo de fangos', paso: 'Línea de fangos · 4', fango: true, txt: 'El fango deshidratado se almacena hasta que el camión lo lleva al gestor de residuos.', p: [21, 7.6, 14], cam: [27, 10, 22],
+    d: [['Retirado este mes', '19,9 t'], ['Retiradas', '3']] },
+];
+const VISTA = { cam: [8, 40, 58], obj: [-2, 0, 4] };
+
+const cont = document.getElementById('escena');
+if (!window.THREE) { document.getElementById('cargando').textContent = 'No se pudo cargar la librería 3D. Comprueba la conexión y recarga la página.'; }
+else {
+document.getElementById('cargando').remove();
+const W = () => cont.clientWidth, H = () => cont.clientHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 1.5, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(W(), H());
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; // las sombras se recalculan cada pocos fotogramas, no en todos
+cont.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const HOR = 0x0a1420; // color del horizonte nocturno
+scene.background = new THREE.Color(HOR);
+scene.fog = new THREE.Fog(HOR, 70, 150);
+// Cielo nocturno con degradado, estrellas y luna (sigue a la cámara)
+const cielo = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, depthTest: false,
+  uniforms: { alto: { value: new THREE.Color(0x03070d) }, bajo: { value: new THREE.Color(HOR) } },
+  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 alto; uniform vec3 bajo; varying vec3 vP; void main(){ float h = clamp(vP.y, 0.0, 1.0); gl_FragColor = vec4(mix(bajo, alto, pow(h, 0.55)), 1.0); }'
+}));
+cielo.renderOrder = -2; cielo.frustumCulled = false; // estilo maqueta: sin cielo
+{
+  const n = 900, pe = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, y = 0.08 + Math.random() * 0.92, r = Math.sqrt(1 - y * y); pe[i * 3] = Math.cos(a) * r * 280; pe[i * 3 + 1] = y * 280; pe[i * 3 + 2] = Math.sin(a) * r * 280; }
+  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(pe, 3));
+  const estrellas = new THREE.Points(ge, new THREE.PointsMaterial({ color: 0xcfe3ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.8, fog: false, depthWrite: false, depthTest: false }));
+  estrellas.renderOrder = -1; estrellas.frustumCulled = false; cielo.add(estrellas);
+  const luna = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe9f0ff, fog: false, depthTest: false, depthWrite: false }));
+  luna.position.set(-20, 40, 25).normalize().multiplyScalar(260); luna.renderOrder = -1; cielo.add(luna);
+}
+// Reflejos del entorno en metal y agua
+{
+  const pmrem = new THREE.PMREMGenerator(renderer), envEsc = new THREE.Scene();
+  const fondo = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), cielo.material); fondo.renderOrder = -1; envEsc.add(fondo);
+  const panel = (c, x, y, z, w, h) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); p.position.set(x, y, z); p.lookAt(0, 0, 0); envEsc.add(p); };
+  panel(0x6d86a6, -15, 30, 18, 30, 30); panel(0x4a3d2a, 40, 4, -10, 60, 6);
+  pmrem.dispose(); // estilo maqueta: sin reflejos del entorno
+}
+const camera = new THREE.PerspectiveCamera(W() < H() ? 62 : 42, W() / H(), 0.1, 400);
+camera.position.set(...VISTA.cam);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(...VISTA.obj);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.minDistance = 8; controls.maxDistance = 110;
+
+scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x1a2633, 0.75));
+const sol = new THREE.DirectionalLight(0xe6eeff, 1.1);
+sol.position.set(-20, 40, 25); sol.castShadow = true;
+sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.04;
+Object.assign(sol.shadow.camera, { left: -45, right: 45, top: 35, bottom: -35, near: 1, far: 120 });
+scene.add(sol);
+const acento = new THREE.PointLight(0x4cc3f0, 0.6, 60); acento.position.set(0, 12, 0); scene.add(acento);
+
+// ── Materiales ──
+const M = {
+  suelo: new THREE.MeshStandardMaterial({ color: 0x0f1b29, roughness: 0.95 }),
+  hormigon: new THREE.MeshStandardMaterial({ color: 0x8796a6, roughness: 0.85 }),
+  hormigonO: new THREE.MeshStandardMaterial({ color: 0x5d6b7a, roughness: 0.9 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0xb9c6d3, roughness: 0.35, metalness: 0.7 }),
+  amarillo: new THREE.MeshStandardMaterial({ color: 0xf5b83d, roughness: 0.5 }),
+  aguaBruta: new THREE.MeshStandardMaterial({ color: 0x5c6f63, roughness: 0.2, transparent: true, opacity: 0.85 }),
+  licor: new THREE.MeshStandardMaterial({ color: 0x6e5c3e, roughness: 0.25, transparent: true, opacity: 0.6, depthWrite: false }),
+  aguaClara: new THREE.MeshStandardMaterial({ color: 0x1d6a8c, roughness: 0.1, transparent: true, opacity: 0.82 }),
+  fango: new THREE.MeshStandardMaterial({ color: 0x6b5232, roughness: 0.6 }),
+  tuboA: new THREE.MeshStandardMaterial({ color: 0x4cc3f0, transparent: true, opacity: 0.18, roughness: 0.2, depthWrite: false }),
+  tuboF: new THREE.MeshStandardMaterial({ color: 0xc9a46b, transparent: true, opacity: 0.2, roughness: 0.2, depthWrite: false }),
+  silo: new THREE.MeshStandardMaterial({ color: 0xd9e2ea, roughness: 0.4, metalness: 0.4 }),
+  camion: new THREE.MeshStandardMaterial({ color: 0x2f6fb0, roughness: 0.5 }),
+};
+// Texturas procedurales (hormigón, asfalto, terreno)
+function texRuido(base, vari, manchas, rep) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = `rgb(${base},${base},${base})`; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < manchas; i++) { const x = Math.random() * 256, y = Math.random() * 256, r = 10 + Math.random() * 40, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 9000; i++) { const k = Math.max(0, Math.min(255, base + (Math.random() - 0.5) * vari * 2 | 0)); g.fillStyle = `rgb(${k},${k},${k})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 1.5, 1 + Math.random() * 1.5); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+const tHorm = null, tAsf = null, tPav = null, tSuelo = null; // estilo maqueta: colores lisos, sin texturas
+[M.hormigon, M.hormigonO].forEach((m) => { m.map = tHorm; m.bumpMap = tHorm; m.bumpScale = 0.025; });
+M.suelo.polygonOffset = true; M.suelo.polygonOffsetFactor = 2; M.suelo.polygonOffsetUnits = 2;
+
+M.metal.envMapIntensity = 1.3;
+const add = (geo, mat, x = 0, y = 0, z = 0, padre = scene, sombra = true) => {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+  m.castShadow = sombra; m.receiveShadow = !(geo.parameters && geo.parameters.openEnded); padre.add(m); return m;
+};
+const caja = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const clic = []; // mallas que responden al ratón
+const marca = (obj, id) => { obj.traverse((o) => { if (o.isMesh) { o.userData.etapa = id; clic.push(o); } }); return obj; };
+
+// Suelo y rejilla
+const suelo = add(new THREE.PlaneGeometry(128, 200), M.suelo, -36, 0, 0, scene, false);
+suelo.rotation.x = -Math.PI / 2;
+{ const rejilla = new THREE.GridHelper(120, 60, 0x26384d, 0x172739); rejilla.position.set(-10, 0.03, 0); scene.add(rejilla); }
+// Pavimento de hormigón dentro del recinto
+{ const pav = add(new THREE.PlaneGeometry(72.2, 29.5), new THREE.MeshStandardMaterial({ color: 0x3b434c, roughness: 0.92, map: tPav }), -9.1, 0.01, 3.75, scene, false); pav.rotation.x = -Math.PI / 2; }
+// Viales de la planta
+[[-10, 0.02, -7.5, 74, 2.6], [0, 0.02, 10.8, 50, 2.2]].forEach(([x, y, z, w, d]) => { const v = add(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x1b2530, roughness: 0.95, map: tAsf, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), x, y, z, scene, false); v.rotation.x = -Math.PI / 2; });
+
+// ── Entorno: playa de piedras y mar al este de la planta ──
+const NMAR = -0.7; // nivel del mar
+const hPlaya = (x) => x <= 30 ? 0 : -Math.min((x - 30) * 0.09, 4.6);
+const geoPlaya = new THREE.PlaneGeometry(72, 200, 72, 50); geoPlaya.rotateX(-Math.PI / 2); geoPlaya.translate(64, 0, 0);
+{ const p = geoPlaya.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setY(i, hPlaya(x) + (x > 29 ? (Math.random() - 0.5) * 0.12 : 0)); } geoPlaya.computeVertexNormals(); }
+add(geoPlaya, new THREE.MeshStandardMaterial({ color: 0x5a6470, roughness: 1 }), 0, 0, 0, scene, false);
+// Cantos rodados sobre la playa
+{
+  const n = 1100, piedras = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.18, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), n);
+  const o = new THREE.Object3D(), col = new THREE.Color(), tonos = [0x8a919a, 0x6f7781, 0xa39a8c, 0x5b626b, 0xb5b0a6];
+  for (let i = 0; i < n; i++) {
+    const x = 28.6 + Math.random() * 10.5, s = 0.5 + Math.random() * 1.2;
+    o.position.set(x, hPlaya(x) + 0.05, (Math.random() - 0.5) * 90);
+    o.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); o.scale.set(s, s * 0.6, s * (0.8 + Math.random() * 0.4)); o.updateMatrix();
+    piedras.setMatrixAt(i, o.matrix); piedras.setColorAt(i, col.setHex(tonos[i % tonos.length]));
+  }
+  piedras.receiveShadow = true; scene.add(piedras);
+}
+// Mar con oleaje suave
+const geoMar = new THREE.PlaneGeometry(170, 200, 48, 28); geoMar.rotateX(-Math.PI / 2); geoMar.translate(119, 0, 0);
+const mar = add(geoMar, new THREE.MeshStandardMaterial({ color: 0x0e3a55, roughness: 0.06, metalness: 0.5, transparent: true, opacity: 0.88, depthWrite: false }), 0, NMAR, 0, scene, false);
+mar.renderOrder = 1;
+const baseMar = Float32Array.from(geoMar.attributes.position.array);
+const espuma = add(new THREE.PlaneGeometry(0.9, 200), new THREE.MeshBasicMaterial({ color: 0xdfeef7, transparent: true, opacity: 0.3, depthWrite: false }), 30 + (-NMAR) / 0.09, NMAR + 0.04, 0, scene, false);
+espuma.rotation.x = -Math.PI / 2; espuma.renderOrder = 2;
+// Emisario submarino: sale de la arqueta, cruza la playa y sigue por el fondo hasta los difusores
+const gEmi = new THREE.Group(); scene.add(gEmi);
+{
+  const pts = []; for (let x = 30; x <= 80; x += 2) pts.push(v0(x, hPlaya(x) + 0.32, 0));
+  function v0(x, y, z) { return new THREE.Vector3(x, y, z); }
+  const tuboE = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 100, 0.32, 12, false), new THREE.MeshStandardMaterial({ color: 0x1c2530, roughness: 0.6 }));
+  tuboE.castShadow = true; gEmi.add(tuboE);
+  add(caja(1.4, 0.9, 1.4), M.hormigon, 30, 0.45, 0, gEmi); // pozo de arranque en la costa
+  for (let x = 34; x <= 70; x += 4) add(caja(0.9, 0.55, 1.3), M.hormigonO, x, hPlaya(x) + 0.3, 0, gEmi); // lastres
+  [72, 74.67, 77.33, 80].forEach((x) => { add(new THREE.CylinderGeometry(0.1, 0.1, 0.7, 10), M.metal, x, hPlaya(x) + 0.9, 0, gEmi, false); add(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 12), M.amarillo, x, hPlaya(x) + 1.28, 0, gEmi, false); }); // difusores
+}
+marca(gEmi, 'emisario');
+
+// Depósito rectangular abierto (paredes de hormigón + lámina de agua)
+function deposito(g, cx, cz, w, d, h, matAgua, nivel = 0.85, e = 0.35) {
+  add(caja(w, 0.3, d), M.hormigonO, cx, 0.15, cz, g);
+  add(caja(w, h, e), M.hormigon, cx, h / 2, cz - d / 2, g);
+  add(caja(w, h, e), M.hormigon, cx, h / 2, cz + d / 2, g);
+  add(caja(e, h, d), M.hormigon, cx - w / 2, h / 2, cz, g);
+  add(caja(e, h, d), M.hormigon, cx + w / 2, h / 2, cz, g);
+  const a = add(caja(w - e, 0.05, d - e), matAgua, cx, h * nivel, cz, g, false);
+  return a;
+}
+// Barandilla simple
+function baranda(g, x1, z1, x2, z2, y) {
+  const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
+  const r = add(caja(len, 0.06, 0.06), M.amarillo, (x1 + x2) / 2, y + 1, (z1 + z2) / 2, g, false); r.rotation.y = -ang;
+  for (let i = 0; i <= Math.floor(len / 2); i++) { const t = i / Math.max(1, Math.floor(len / 2)); add(caja(0.06, 1, 0.06), M.amarillo, x1 + (x2 - x1) * t, y + 0.5, z1 + (z2 - z1) * t, g, false); }
+}
+
+// 1 y 2 · Un solo bloque de hormigón: arqueta de entrada | reja de gruesos | desarenador-desengrasador
+// Arqueta de entrada x −29…−25 · reja en x = −25 · canal x −25…−14 · ancho 3,6 m
+const gEnt = new THREE.Group(); scene.add(gEnt);
+const gPre = new THREE.Group(); scene.add(gPre);
+const AN = 3.6, HP = 2.6, NIV = HP * 0.72;
+// Losa y muros (la arqueta pertenece a «entrada» y el canal a «pretrat», para poder pulsar cada uno)
+add(caja(4, 0.3, AN), M.hormigonO, -27, 0.15, 0, gEnt);
+add(caja(4, HP, 0.3), M.hormigon, -27, HP / 2, -AN / 2, gEnt);
+add(caja(4, HP, 0.3), M.hormigon, -27, HP / 2, AN / 2, gEnt);
+add(caja(0.3, HP, AN), M.hormigon, -29, HP / 2, 0, gEnt);
+add(caja(3.7, 0.05, AN - 0.3), M.aguaBruta, -27, NIV, 0, gEnt, false);
+add(caja(11, 0.3, AN), M.hormigonO, -19.5, 0.15, 0, gPre);
+add(caja(11, HP, 0.3), M.hormigon, -19.5, HP / 2, -AN / 2, gPre);
+add(caja(11, HP, 0.3), M.hormigon, -19.5, HP / 2, AN / 2, gPre);
+add(caja(0.3, HP, AN), M.hormigon, -14, HP / 2, 0, gPre);
+add(caja(10.7, 0.05, AN - 0.3), M.aguaBruta, -19.5, NIV, 0, gPre, false);
+// Reja de gruesos inclinada que separa la arqueta del canal, con su peine de limpieza
+const reja = new THREE.Group(); reja.position.set(-25, 0, 0); reja.rotation.z = -0.28; gEnt.add(reja);
+for (let i = 0; i < 13; i++) add(caja(0.07, 2.9, 0.07), M.metal, 0, 1.45, -1.55 + i * 0.26, reja, false);
+add(caja(0.14, 0.14, AN), M.metal, 0, 0.1, 0, reja, false);
+add(caja(0.14, 0.14, AN), M.metal, 0, 2.9, 0, reja, false);
+const peine = add(caja(0.3, 0.12, AN - 0.3), M.amarillo, 0.12, 1, 0, reja);
+add(caja(0.9, 0.7, 1.2), M.metal, -24.2, HP + 0.6, -AN / 2 - 0.4, gEnt); // motor del peine
+// Muro deflector: zona de arenas (lado −z, aireada) y zona tranquila de grasas (lado +z)
+add(caja(7.4, 2.1, 0.15), M.hormigon, -17.85, 1.25, 0.75, gPre);
+const grasa = add(caja(7.4, 0.06, 0.9), new THREE.MeshStandardMaterial({ color: 0xc8b26a, roughness: 0.4 }), -17.85, NIV + 0.03, 1.25, gPre, false);
+// Al final del canal, al frente: concentrador de grasas pegado al muro y clasificador de arenas con su contenedor
+add(caja(1.1, 1.4, 1.2), M.metal, -14.6, 0.7, 2.9, gPre); // concentrador de grasas
+const tGr1 = add(new THREE.CylinderGeometry(0.1, 0.1, 1.65, 10), M.metal, -14.6, 2.8, 2.075, gPre, false); tGr1.rotation.x = Math.PI / 2; // tubo de grasas sobre el muro
+add(new THREE.CylinderGeometry(0.1, 0.1, 1.4, 10), M.metal, -14.6, 2.1, 2.9, gPre, false); // bajada al concentrador
+add(new THREE.CylinderGeometry(0.1, 0.1, 2.5, 10), M.metal, -14.4, 1.85, -0.7, gPre, false); // aspiración de arenas al final del canal
+const tAr1 = add(new THREE.CylinderGeometry(0.1, 0.1, 4.7, 10), M.metal, -14.4, 3.1, 1.65, gPre, false); tAr1.rotation.x = Math.PI / 2; // tubo de arenas hacia el frente
+add(new THREE.CylinderGeometry(0.1, 0.1, 2.6, 10), M.metal, -14.4, 1.8, 4.0, gPre, false); // bajada al clasificador
+add(caja(1.0, 0.8, 1.0), M.hormigonO, -14.4, 0.4, 4.2, gPre); // segundo contenedor, bajo la bajada de arenas
+add(caja(0.85, 0.1, 0.85), M.fango, -14.4, 0.8, 4.2, gPre, false);
+// Puente móvil del desarenador-desengrasador: va y viene a lo largo del canal
+const puente = new THREE.Group(); puente.position.set(-19.5, HP + 0.15, 0); gPre.add(puente);
+add(caja(0.9, 0.25, AN + 0.7), M.amarillo, 0, 0, 0, puente);
+[[-0.35, -1], [0.35, -1], [-0.35, 1], [0.35, 1]].forEach(([dx, sz]) => add(caja(0.06, 1, 0.06), M.amarillo, dx, 0.6, sz * (AN / 2 + 0.25), puente, false));
+add(caja(0.9, 0.06, 0.06), M.amarillo, 0, 1.1, -(AN / 2 + 0.25), puente, false);
+add(caja(0.9, 0.06, 0.06), M.amarillo, 0, 1.1, AN / 2 + 0.25, puente, false);
+[-1, 1].forEach((sz) => { const r = add(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 16), M.metal, 0.3, -0.1, sz * (AN / 2 + 0.05), puente, false); r.rotation.x = Math.PI / 2; const r2 = r.clone(); r2.position.x = -0.3; puente.add(r2); });
+add(new THREE.CylinderGeometry(0.09, 0.09, HP - 0.3, 10), M.metal, 0, -(HP - 0.3) / 2 - 0.1, -0.7, puente, false); // bomba de arenas
+add(caja(0.5, 0.5, 0.5), M.metal, 0, 0.35, -0.7, puente);
+add(caja(0.08, 0.6, 0.9), M.amarillo, 0.5, -0.55, 1.25, puente, false); // rasqueta de grasas
+// Dos rejas automáticas tras la reja de gruesos: suben los sólidos a dos tornillos compactadores que descargan en contenedores
+const rastrillos = [];
+// Una detrás de otra a lo ancho de todo el canal; cada compactador sale hacia un lado
+function rejaAuto(x0, lado) {
+  const g = new THREE.Group(); g.position.set(x0, 0.3, 0); g.rotation.z = -0.35; gPre.add(g);
+  [-1.65, 1.65].forEach((dz) => add(caja(0.1, 4, 0.1), M.metal, 0, 2, dz, g, false));
+  for (let i = 0; i < 21; i++) add(caja(0.04, 3.4, 0.04), M.metal, 0, 1.7, -1.5 + i * 0.15, g, false);
+  rastrillos.push(add(caja(0.25, 0.1, 3.2), M.amarillo, 0.1, 1, 0, g)); // rastrillo que sube los sólidos
+  add(caja(0.7, 0.6, 3.5), M.metal, 0.1, 4, 0, g); // cabezal de descarga
+  const xc = x0 + Math.sin(0.35) * 4;
+  const tornillo = add(new THREE.CylinderGeometry(0.28, 0.28, 2.8, 16), M.metal, xc, 3.4, lado * 2.7, gPre); tornillo.rotation.x = Math.PI / 2;
+  add(caja(0.5, 0.5, 0.5), M.camion, xc, 3.4, lado * 1.2, gPre); // motor del compactador
+  add(caja(0.12, 3.1, 0.12), M.metal, xc, 1.55, lado * 2.4, gPre, false); // apoyo
+  add(caja(0.45, 1.7, 0.45), M.metal, xc, 2.4, lado * 3.8, gPre); // tolva de descarga
+  add(caja(1.0, 1, 1.5), M.hormigonO, xc, 0.5, lado * 4.0, gPre); // contenedor de residuos gruesos
+  add(caja(0.85, 0.1, 1.3), M.fango, xc, 1.0, lado * 4.0, gPre, false);
+}
+rejaAuto(-24.3, 1); rejaAuto(-23.1, 1);
+// Dos tambores de microtamices en alto, entre el desarenador y la homogeneización, con sus contenedores debajo
+const tamices = [];
+add(caja(2.8, 0.15, 4.2), M.metal, -12.5, 4.1, 0, gPre); // plataforma
+[[-1.3, -2], [1.3, -2], [-1.3, 2], [1.3, 2]].forEach(([dx, dz]) => add(caja(0.15, 4.1, 0.15), M.metal, -12.5 + dx, 2.05, dz, gPre, false));
+baranda(gPre, -13.9, 2.1, -11.1, 2.1, 4.15);
+[-1.05, 1.05].forEach((dz) => {
+  const t = add(new THREE.CylinderGeometry(0.75, 0.75, 2.2, 24), M.metal, -12.5, 5, dz, gPre); t.rotation.z = Math.PI / 2; tamices.push(t);
+  [-1.15, 1.15].forEach((dx) => { const a = add(new THREE.CylinderGeometry(0.82, 0.82, 0.1, 24), M.amarillo, -12.5 + dx, 5, dz, gPre, false); a.rotation.z = Math.PI / 2; });
+  add(caja(0.5, 2.6, 0.5), M.metal, -12.5, 2.75, dz, gPre, false); // bajante del residuo
+  add(caja(1.2, 1, 0.95), M.hormigonO, -12.5, 0.5, dz, gPre); // contenedor
+  add(caja(1.05, 0.1, 0.8), M.fango, -12.5, 1.0, dz, gPre, false);
+}); // los dos compactadores descargan al frente
+// Murete tras la segunda reja automática: separa las rejas del canal del puente (el agua pasa por debajo)
+add(caja(0.25, HP - 0.9, AN - 0.3), M.hormigon, -21.65, 0.9 + (HP - 0.9) / 2, 0, gPre);
+gEnt.position.x = -10; gPre.position.x = -10; // dejan sitio al tanque de homogeneización
+marca(gEnt, 'entrada');
+marca(gPre, 'pretrat');
+
+// 2b · Tanque de homogeneización con agitadores sumergibles
+const gHom = new THREE.Group(); scene.add(gHom);
+const aguaHom = new THREE.MeshStandardMaterial({ color: 0x5c6f63, roughness: 0.2, transparent: true, opacity: 0.42, depthWrite: false });
+deposito(gHom, -16.5, 0, 9, 7, 4, aguaHom, 0.8, 0.35);
+add(caja(9.6, 0.15, 1), M.hormigonO, -16.5, 4.08, -4, gHom);
+baranda(gHom, -21, -4.5, -12, -4.5, 4.1);
+const helices = [];
+const palaMat = new THREE.MeshStandardMaterial({ color: 0xffc845, emissive: 0x6b4a00, roughness: 0.4 });
+function agitador(x, z, dir) {
+  add(caja(0.12, 4.6, 0.12), M.metal, x - dir * 0.3, 2.3, z, gHom, false);            // guía de izado
+  add(caja(0.6, 0.3, 0.5), M.metal, x - dir * 0.3, 4.4, z, gHom);                      // pescante
+  const motor = add(new THREE.CylinderGeometry(0.38, 0.38, 1.1, 16), M.metal, x + dir * 0.2, 1.8, z, gHom); motor.rotation.z = Math.PI / 2;
+  const h = new THREE.Group(); h.position.set(x + dir * 0.85, 1.8, z); gHom.add(h);
+  for (let k = 0; k < 3; k++) { const pala = add(caja(0.08, 1.5, 0.5), palaMat, 0, 0, 0, h, false); pala.rotation.x = k * Math.PI * 2 / 3; pala.position.set(0, Math.cos(k * Math.PI * 2 / 3) * 0.6, Math.sin(k * Math.PI * 2 / 3) * 0.6); }
+  h.userData.dir = dir; helices.push(h);
+}
+agitador(-19.8, -2.1, 1);
+agitador(-13.2, 2.1, -1);
+add(caja(1, 0.9, 1.2), M.metal, -11, 0.45, -2.6, gHom); // bombeo al biológico
+marca(gHom, 'homog');
+
+// 3 · Reactor biológico (zona anóxica + óxica)
+const gRx = new THREE.Group(); scene.add(gRx);
+const lamRx = deposito(gRx, -3, 0, 14, 8, 4, M.licor, 0.86, 0.4);
+add(caja(0.3, 4, 8), M.hormigon, -7.5, 2, 0, gRx);
+add(caja(14.6, 0.15, 1.2), M.hormigonO, -3, 4.08, -4.6, gRx);
+baranda(gRx, -10, -5.2, 4, -5.2, 4.1);
+for (let i = 0; i < 3; i++) { const ag = add(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 8), M.metal, -9.4 + i * 0.9, 2.6, -2.5 + i * 2.4, gRx, false); }
+marca(gRx, 'reactor');
+
+// 3b · Cuarto de soplantes frente al reactor: dos soplantes mandan el aire a los difusores de la zona óxica
+const gSop = new THREE.Group(); scene.add(gSop);
+const SX = -2.5, SZ = 5.75;
+add(caja(7.4, 0.2, 2.5), M.hormigonO, SX, 0.1, SZ, gSop);
+add(caja(7.4, 3, 0.2), M.hormigon, SX, 1.6, SZ - 1.15, gSop); // muro trasero
+add(caja(0.2, 3, 2.5), M.hormigon, SX - 3.6, 1.6, SZ, gSop);
+add(caja(0.2, 3, 2.5), M.hormigon, SX + 3.6, 1.6, SZ, gSop);
+add(caja(7.4, 1.1, 0.2), M.hormigon, SX, 0.75, SZ + 1.15, gSop); // murete frontal
+add(caja(7.6, 0.08, 2.7), new THREE.MeshStandardMaterial({ color: 0x9fb3c6, transparent: true, opacity: 0.22, roughness: 0.2, depthWrite: false }), SX, 3.14, SZ, gSop, false); // cubierta translúcida
+const ventiladores = [];
+[-1.5, 1.5].forEach((dx) => {
+  const x = SX + dx;
+  add(caja(0.9, 0.2, 1.8), M.hormigonO, x, 0.3, SZ, gSop); // bancada
+  add(caja(0.9, 0.9, 1), M.camion, x, 0.85, SZ - 0.25, gSop); // soplante
+  const mot = add(new THREE.CylinderGeometry(0.3, 0.3, 0.7, 16), M.metal, x, 0.75, SZ + 0.6, gSop); mot.rotation.x = Math.PI / 2; // motor
+  ventiladores.push(add(caja(0.5, 0.08, 0.05), M.amarillo, x, 0.75, SZ + 0.97, gSop, false)); // ventilador del motor
+  add(new THREE.CylinderGeometry(0.22, 0.22, 0.6, 16), M.metal, x, 1.6, SZ - 0.05, gSop); // silenciador
+  add(new THREE.CylinderGeometry(0.1, 0.1, 3.2, 10), M.metal, x, 2.9, SZ - 0.6, gSop, false); // impulsión
+});
+const colA = add(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 10), M.metal, SX, 4.5, SZ - 0.6, gSop, false); colA.rotation.z = Math.PI / 2; // colector de aire
+const colB = add(new THREE.CylinderGeometry(0.12, 0.12, 1.75, 10), M.metal, SX, 4.5, 4.275, gSop, false); colB.rotation.x = Math.PI / 2; // paso sobre el muro
+add(new THREE.CylinderGeometry(0.1, 0.1, 4, 10), M.metal, SX, 2.5, 3.4, gSop, false); // bajada al fondo del reactor
+const colC = add(new THREE.CylinderGeometry(0.08, 0.08, 10.8, 10), M.metal, -1.8, 0.45, 3.4, gSop, false); colC.rotation.z = Math.PI / 2; // colector de fondo
+const difMat = new THREE.MeshStandardMaterial({ color: 0xe8eef5, roughness: 0.5 });
+for (let i = 0; i < 7; i++) {
+  const xl = -6.5 + i * 1.5;
+  const lat = add(new THREE.CylinderGeometry(0.06, 0.06, 6.8, 8), M.metal, xl, 0.45, 0, gSop, false); lat.rotation.x = Math.PI / 2; // ramal
+  for (let j = 0; j < 5; j++) add(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16), difMat, xl, 0.55, -3 + j * 1.5, gSop, false); // difusor
+}
+marca(gSop, 'reactor');
+
+// 4 · Decantador secundario circular con rasqueta giratoria
+const gDec = new THREE.Group(); scene.add(gDec);
+const R = 5;
+add(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 3, 48, 1, true), M.hormigon, 12, 1.5, 0, gDec).material.side = THREE.DoubleSide;
+add(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 0.3, 48), M.hormigonO, 12, 0.15, 0, gDec);
+add(new THREE.CylinderGeometry(R, R, 0.05, 48), M.aguaClara, 12, 2.75, 0, gDec, false);
+add(new THREE.CylinderGeometry(R - 0.6, 0.6, 1.2, 48), M.fango, 12, 0.9, 0, gDec, false);
+add(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 24, 1, true), M.metal, 12, 2.6, 0, gDec).material.side = THREE.DoubleSide;
+const rasqueta = new THREE.Group(); rasqueta.position.set(12, 3.25, 0); gDec.add(rasqueta);
+add(caja(R + 0.3, 0.25, 0.9), M.amarillo, (R + 0.3) / 2, 0, 0, rasqueta);
+add(caja(0.12, 2.6, 0.12), M.metal, R - 0.5, -1.3, 0, rasqueta, false);
+add(caja(R - 0.5, 0.1, 0.1), M.metal, (R - 0.5) / 2, -2.5, 0, rasqueta, false);
+add(caja(0.6, 0.5, 1.1), M.metal, R + 0.1, 0.3, 0, rasqueta);
+marca(gDec, 'decantador');
+
+// 5 · Arqueta de salida
+const gArq = new THREE.Group(); scene.add(gArq);
+deposito(gArq, 21, 0, 2.6, 2.6, 2.4, M.aguaClara, 0.8, 0.25);
+add(caja(0.8, 1, 0.6), M.metal, 22.4, 2.9, 1.1, gArq); // tomamuestras
+marca(gArq, 'arqueta');
+
+// 6 · Espesador
+const gEsp = new THREE.Group(); scene.add(gEsp);
+add(new THREE.CylinderGeometry(2.6, 2.6, 3.2, 40, 1, true), M.hormigon, 8, 1.6, 14, gEsp).material.side = THREE.DoubleSide;
+add(new THREE.CylinderGeometry(2.6, 2.6, 0.3, 40), M.hormigonO, 8, 0.15, 14, gEsp);
+add(new THREE.CylinderGeometry(2.4, 2.4, 0.05, 40), M.fango, 8, 2.7, 14, gEsp, false);
+const rasEsp = add(caja(4.8, 0.2, 0.5), M.amarillo, 8, 3.35, 14, gEsp);
+marca(gEsp, 'purga');
+
+// 7 · Centrífuga en bancada
+const gCen = new THREE.Group(); scene.add(gCen);
+add(caja(4, 0.8, 1.6), M.hormigonO, 15, 0.4, 14, gCen);
+const tambor = add(new THREE.CylinderGeometry(0.7, 0.55, 3.4, 24), M.metal, 15, 1.6, 14, gCen); tambor.rotation.z = Math.PI / 2;
+add(caja(1, 1, 1.2), M.camion, 13, 1.3, 14, gCen); // motor
+marca(gCen, 'centrifuga');
+
+// 8 · Silo sobre patas y camión
+const gSil = new THREE.Group(); scene.add(gSil);
+add(new THREE.CylinderGeometry(1.6, 1.6, 3.4, 32), M.silo, 21, 5.6, 14, gSil);
+add(new THREE.CylinderGeometry(1.6, 0.35, 1.5, 32), M.silo, 21, 3.15, 14, gSil);
+[[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].forEach(([dx, dz]) => add(caja(0.15, 4, 0.15), M.metal, 21 + dx, 2, 14 + dz, gSil, false));
+const camion = new THREE.Group(); camion.position.set(21, 0, 14); gSil.add(camion);
+add(caja(3.6, 1.2, 2), M.fango, 0, 1.2, 0, camion); add(caja(3.8, 0.5, 2.1), M.camion, 0, 0.5, 0, camion); add(caja(1.4, 1.6, 2), M.camion, 2.7, 1.1, 0, camion);
+camion.position.x = 20.4;
+marca(gSil, 'silo');
+
+// 9 · Muro perimetral con acceso, barrera y caseta
+const gMuro = new THREE.Group(); scene.add(gMuro);
+const matMuro = new THREE.MeshStandardMaterial({ color: 0x9aa5b1, roughness: 0.9, map: tHorm, bumpMap: tHorm, bumpScale: 0.025 });
+const matLuz = new THREE.MeshStandardMaterial({ color: 0x2a2f36, emissive: 0xffcf86, emissiveIntensity: 0.55 });
+function muro(x1, z1, x2, z2) {
+  const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1), mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+  const p = add(caja(len, 2.4, 0.25), matMuro, mx, 1.2, mz, gMuro); p.rotation.y = -ang;
+  const c = add(caja(len, 0.12, 0.4), M.hormigonO, mx, 2.46, mz, gMuro, false); c.rotation.y = -ang;
+  const n = Math.max(1, Math.round(len / 4));
+  for (let i = 0; i <= n; i++) { const t = i / n; add(caja(0.45, 2.7, 0.45), M.hormigonO, x1 + (x2 - x1) * t, 1.35, z1 + (z2 - z1) * t, gMuro); }
+}
+const MX0 = -45.2, MX1 = 27, MZ0 = -11, MZ1 = 18.5;
+muro(MX0, MZ0, MX1, MZ0); muro(MX1, MZ0, MX1, MZ1); muro(MX1, MZ1, MX0, MZ1); muro(MX0, MZ1, MX0, -5.6); muro(MX0, -9.4, MX0, MZ0);
+add(caja(0.35, 1.1, 0.35), M.amarillo, MX0 + 0.4, 0.55, -5.9, gMuro); // barrera de acceso
+add(caja(0.12, 0.12, 3.3), M.amarillo, MX0 + 0.4, 1.05, -7.6, gMuro, false);
+add(caja(2.6, 2.4, 2.4), matMuro, -42.6, 1.2, -3.6, gMuro); // caseta de control
+add(caja(3, 0.2, 2.8), M.hormigonO, -42.6, 2.5, -3.6, gMuro);
+add(caja(0.06, 0.7, 1.6), matLuz, -43.92, 1.6, -3.6, gMuro, false);
+
+// 10 · Entorno industrial: calles, naves, depósitos, chimenea y farolas
+const gInd = new THREE.Group(); scene.add(gInd);
+const calle = (x, z, w, d) => { const c = add(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x1a222b, roughness: 0.95, map: tAsf }), x, 0.02, z, gInd, false); c.rotation.x = -Math.PI / 2; };
+calle(-36, -17, 128, 4); calle(-50, 0, 4, 200); calle(-11, 21, 78, 4); calle(-48.3, -7.5, 4.4, 2.6);
+const tonosNave = [0x55606c, 0x4a5866, 0x6b6f73, 0x3f4d5c, 0x5e5a54];
+function nave([x, z, w, d, h, fx, fz], k) {
+  add(caja(w, h, d), new THREE.MeshStandardMaterial({ color: tonosNave[k % 5], roughness: 0.85 }), x, h / 2, z, gInd);
+  add(caja(w + 0.5, 0.35, d + 0.5), M.hormigonO, x, h + 0.17, z, gInd);
+  if (fz) {
+    add(caja(w * 0.8, 0.45, 0.06), matLuz, x, h * 0.78, z + fz * (d / 2 + 0.03), gInd, false);
+    add(caja(Math.min(4, w * 0.25), h * 0.5, 0.08), M.metal, x - w * 0.2, h * 0.25, z + fz * (d / 2 + 0.05), gInd, false);
+  } else {
+    add(caja(0.06, 0.45, d * 0.8), matLuz, x + fx * (w / 2 + 0.03), h * 0.78, z, gInd, false);
+    add(caja(0.08, h * 0.5, Math.min(4, d * 0.25)), M.metal, x + fx * (w / 2 + 0.05), h * 0.25, z - d * 0.2, gInd, false);
+  }
+}
+[
+  [-84, -26, 18, 12, 7, 0, 1], [-64, -26, 14, 10, 6, 0, 1], [-30, -27, 24, 14, 8, 0, 1], [-5, -25, 18, 10, 6, 0, 1], [15, -24, 14, 9, 5, 0, 1],
+  [-70, -45, 20, 14, 9, 0, 1], [-36, -48, 20, 16, 10, 0, 1], [-10, -46, 20, 12, 7, 0, 1], [14, -44, 12, 10, 6, 0, 1],
+  [-65, 5, 14, 22, 7, 1, 0], [-85, -2, 16, 14, 6, 1, 0], [-68, 32, 16, 12, 6, 1, 0], [-88, 28, 12, 18, 8, 1, 0], [-62, 52, 14, 12, 6, 1, 0],
+  [-30, 30, 20, 12, 6, 0, -1], [-5, 32, 18, 12, 7, 0, -1], [16, 30, 12, 10, 5, 0, -1], [-20, 50, 26, 14, 9, 0, -1], [8, 50, 16, 12, 6, 0, -1],
+].forEach(nave);
+// Depósitos de almacenamiento
+[[-85, 52], [-77, 52]].forEach(([x, z]) => { add(new THREE.CylinderGeometry(3.5, 3.5, 8, 32), M.silo, x, 4, z, gInd); add(new THREE.CylinderGeometry(3.6, 3.5, 0.6, 32), M.hormigonO, x, 8.3, z, gInd); });
+// Chimenea con bandas y baliza
+add(new THREE.CylinderGeometry(0.8, 1.2, 24, 16), M.hormigon, -23, 12, -56, gInd);
+[19, 22].forEach((y) => add(new THREE.CylinderGeometry(0.9, 0.95, 1, 16), new THREE.MeshStandardMaterial({ color: 0xb8433a, roughness: 0.7 }), -23, y, -56, gInd, false));
+add(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff3b30, emissiveIntensity: 1 }), -23, 24.3, -56, gInd, false);
+// Contenedores apilados
+[[-62, 1.3, -11, 0x8f3b32], [-62, 1.3, -13.6, 0x2f6fb0], [-62, 3.9, -12.3, 0x3f7a4f]].forEach(([x, y, z, c]) => add(caja(6, 2.6, 2.4), new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }), x, y, z, gInd));
+// Farolas a lo largo de las calles
+const farola = (x, z) => { add(caja(0.12, 5, 0.12), M.metal, x, 2.5, z, gInd, false); add(caja(0.9, 0.15, 0.35), matLuz, x, 5, z, gInd, false); };
+for (let x = -92; x <= 20; x += 16) farola(x, -14.6);
+for (let x = -44; x <= 20; x += 16) farola(x, 23.4);
+for (let z = -88; z <= 88; z += 16) farola(-52.5, z);
+// Arbolado junto al muro
+{
+  const sitios = [];
+  for (let x = -41; x <= 23; x += 5.5) sitios.push([x + (Math.random() - 0.5), -13.1]);
+  for (let z = -2.5; z <= 16; z += 4.5) sitios.push([-46.9, z]);
+  const n = sitios.length, o = new THREE.Object3D(), col = new THREE.Color(), verdes = [0x2f4a2c, 0x3a5a33, 0x29402a, 0x44613a];
+  const troncos = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.17, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 }), n);
+  const copas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), n);
+  sitios.forEach(([x, z], i) => {
+    const s = 0.85 + Math.random() * 0.35;
+    o.position.set(x, 0.8 * s, z); o.rotation.set(0, 0, 0); o.scale.set(1, s, 1); o.updateMatrix(); troncos.setMatrixAt(i, o.matrix);
+    o.position.set(x, 2.4 * s, z); o.rotation.y = Math.random() * 3; o.scale.set(s, s * 1.25, s); o.updateMatrix(); copas.setMatrixAt(i, o.matrix); copas.setColorAt(i, col.setHex(verdes[i % 4]));
+  });
+  troncos.castShadow = true; copas.castShadow = true; copas.receiveShadow = true; gInd.add(troncos, copas);
+}
+
+// ── Tuberías y recorridos del flujo ──
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+const RUTAS = [
+  // agua: id, tipo, puntos, tubo visible
+  { tipo: 'agua', n: 70, vel: 0.11, ancho: 0.25, tubo: true, p: [v(-45, 1.9, 0), v(-39.2, 1.9, 0)] },
+  { tipo: 'agua', n: 60, vel: 0.14, ancho: 2.8, p: [v(-38.8, 1.95, 0), v(-35.3, 1.95, 0)] },
+  { tipo: 'agua', n: 150, vel: 0.075, ancho: 1.7, p: [v(-34.7, 1.95, -0.45), v(-24.4, 1.95, -0.45)] },
+  { tipo: 'agua', n: 40, vel: 0.12, ancho: 0.25, tubo: true, p: [v(-23.85, 1.9, -0.6), v(-22.6, 2.8, -0.6), v(-21.3, 3.6, -0.6), v(-20.4, 3.4, -0.6)] },
+  { tipo: 'agua', n: 150, vel: 0.06, ancho: 0, giro: true, p: [v(-16.5, 3.3, 0), v(-16.5, 3.3, 0.01)] },
+  { tipo: 'agua', n: 40, vel: 0.12, ancho: 0.25, tubo: true, p: [v(-12.2, 2.9, 0), v(-11.4, 3.5, 0), v(-10.6, 3.5, 0), v(-9.8, 3.4, 0)] },
+  { tipo: 'licor', n: 420, vel: 0.022, ancho: 7, p: [v(-9.6, 3.62, 0), v(-3, 3.62, 0), v(3.6, 3.62, 0)] },
+  { tipo: 'licor', n: 70, vel: 0.1, ancho: 0.25, tubo: true, p: [v(3.8, 3.2, 0), v(6.5, 3.9, 0), v(10.5, 3.9, 0), v(12, 3.3, 0)] },
+  { tipo: 'agua', n: 260, vel: 0.05, ancho: 0, radial: true, p: [v(12, 2.8, 0), v(17, 2.8, 0)] },
+  { tipo: 'agua', n: 50, vel: 0.13, ancho: 0.2, tubo: true, p: [v(17.3, 2.4, 0), v(19.6, 2.2, 0)] },
+  { tipo: 'agua', n: 50, vel: 0.11, ancho: 0.2, tubo: true, p: [v(22.3, 1.6, 0), v(25, 1.0, 0), v(28, 0.55, 0), v(30, 0.45, 0)] },
+  { tipo: 'agua', n: 140, vel: 0.12, ancho: 0, pluma: true, p: [v(72, -3.5, 0), v(80, -0.7, 0)] },
+  // fangos
+  { tipo: 'fango', n: 110, vel: 0.07, ancho: 0.2, tubo: true, linea: 'fango', p: [v(12, 0.5, 4), v(12, 0.6, 7.5), v(6, 0.7, 7.5), v(-8, 0.7, 7.5), v(-9.5, 2, 5), v(-9.5, 3.6, 3.6)] },
+  { tipo: 'fango', n: 40, vel: 0.08, ancho: 0.15, tubo: true, linea: 'fango', p: [v(7, 0.7, 7.5), v(7.2, 1.6, 10.5), v(7.6, 3.1, 12.2)] },
+  { tipo: 'fango', n: 40, vel: 0.07, ancho: 0.15, tubo: true, linea: 'fango', p: [v(10.5, 0.6, 14), v(12, 0.8, 14.6), v(13.2, 1.8, 14.6)] },
+  { tipo: 'fango', n: 40, vel: 0.06, ancho: 0.18, tubo: true, linea: 'fango', p: [v(16.7, 1.6, 14), v(18, 3, 14), v(19.2, 7.2, 14), v(21, 7.6, 14)] },
+  { tipo: 'aire', n: 240, vel: 0.35, ancho: 0, burbujas: true, p: [v(-7, 0.5, 0), v(3.5, 0.5, 0)] },
+];
+const COLOR = { agua: new THREE.Color(0x9fe6ff), licor: new THREE.Color(0xb89a68), fango: new THREE.Color(0xc9a46b), aire: new THREE.Color(0xe8eef5) };
+
+// Textura redonda y suave para las partículas
+const punto = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const sistemas = [];
+RUTAS.forEach((r) => {
+  const curva = r.p.length > 2 ? new THREE.CatmullRomCurve3(r.p, false, 'centripetal') : new THREE.LineCurve3(r.p[0], r.p[1]);
+  if (r.tubo) {
+    const tubo = add(new THREE.TubeGeometry(curva, 48, r.tipo === 'fango' ? 0.32 : 0.4, 12, false), r.tipo === 'fango' ? M.tuboF : M.tuboA, 0, 0, 0, scene, false);
+    tubo.userData.linea = r.linea || 'agua';
+  }
+  const pos = new Float32Array(r.n * 3);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: COLOR[r.tipo], size: r.tipo === 'aire' ? 0.3 : r.tipo === 'licor' ? 0.34 : 0.5, map: punto, transparent: true, opacity: r.tipo === 'aire' ? 0.75 : 1, depthWrite: false, blending: r.tipo === 'agua' || r.tipo === 'aire' ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const pts = new THREE.Points(geo, mat); pts.renderOrder = 2; scene.add(pts);
+  const semillas = Array.from({ length: r.n }, () => ({ t: Math.random(), a: Math.random() * Math.PI * 2, o: (Math.random() - 0.5), o2: (Math.random() - 0.5), h: Math.random() }));
+  sistemas.push({ r, curva, pos, geo, pts, semillas, linea: r.linea || (r.tipo === 'aire' ? 'agua' : 'agua') });
+});
+
+const tmp = new THREE.Vector3();
+function moverParticulas(dt, tiempo) {
+  sistemas.forEach((s) => {
+    if (!s.pts.visible) return;
+    const { r } = s;
+    s.semillas.forEach((q, i) => {
+      q.t = (q.t + dt * r.vel * (0.8 + q.h * 0.4)) % 1;
+      if (r.radial) { // del centro del decantador hacia el vertedero perimetral
+        const rad = 0.9 + q.t * (R - 1.1);
+        tmp.set(12 + Math.cos(q.a) * rad, 2.9, Math.sin(q.a) * rad);
+      } else if (r.burbujas) { // burbujas que suben desde los difusores
+        tmp.set(-7 + (q.o + 0.5) * 10.4, 0.5 + q.t * 2.9, q.o2 * 7.2);
+      } else if (r.giro) { // el agua gira en el tanque, impulsada por los agitadores
+        const ang = q.a + q.t * Math.PI * 2, rr = 0.35 + q.h * 0.6;
+        tmp.set(-16.5 + Math.cos(ang) * 3.7 * rr, 3.3 + q.o2 * 0.05, Math.sin(ang) * 2.8 * rr);
+      } else if (r.pluma) { // agua tratada que sube desde los difusores y se diluye
+        const x = 72 + Math.floor(q.h * 4) * (8 / 3) + q.o * q.t * 2.4, y0 = hPlaya(x) + 1.35;
+        tmp.set(x, y0 + q.t * (NMAR - y0), q.o2 * q.t * 2.4);
+      } else if (r.pozo) {
+        tmp.set(-27 + Math.cos(q.a + tiempo * 0.8) * 1.4 * q.h, 2.1, Math.sin(q.a + tiempo * 0.8) * 1.4 * q.h);
+      } else {
+        s.curva.getPointAt(q.t, tmp);
+        tmp.z += q.o * r.ancho; tmp.y += q.o2 * Math.min(r.ancho, 0.3);
+      }
+      s.pos[i * 3] = tmp.x; s.pos[i * 3 + 1] = tmp.y; s.pos[i * 3 + 2] = tmp.z;
+    });
+    s.geo.attributes.position.needsUpdate = true;
+  });
+}
+
+// ── Etiquetas HTML sobre la escena ──
+const capa = document.getElementById('etiquetas');
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+capa.innerHTML = ETAPAS.map((e) => `<div class="etq${e.fango ? ' fango' : ''}" data-id="${e.id}" tabindex="0" role="button" aria-label="${esc(e.t)}"><b>${esc(e.et || e.t)}</b><span>${e.d.slice(0, 1).map(([k, val]) => `${esc(k)} <em class="num">${esc(val)}</em>`).join('')}</span></div>`).join('');
+const etqs = ETAPAS.map((e) => ({ e, el: capa.querySelector(`[data-id="${e.id}"]`), v: new THREE.Vector3(...e.p) }));
+function colocarEtiquetas() {
+  const puestas = [];
+  etqs.map(({ e, el, v: p }) => {
+    tmp.copy(p).project(camera);
+    const oculta = tmp.z > 1 || Math.abs(tmp.x) > 1.02 || Math.abs(tmp.y) > 1.02 || (e.fango ? !verFango : !verAgua);
+    el.classList.toggle('oculta', oculta);
+    return { el, oculta, n: el.querySelectorAll('i').length + (e.id === 'decantador' ? 1.5 : 0), x: (tmp.x * 0.5 + 0.5) * W(), y: (-tmp.y * 0.5 + 0.5) * H() - 8 };
+  }).sort((a, b) => (EMBED ? b.n - a.n : 0) || b.y - a.y).forEach((q) => { // primero las que tienen más datos, en su sitio
+    // En la vista fija, si una etiqueta pisa a otra se sube hasta dejar hueco
+    if (EMBED && !q.oculta) {
+      const w = q.el.offsetWidth, h = q.el.offsetHeight, y0 = q.y;
+      // Sube hasta dejar hueco; si se sale por arriba, baja por debajo de la que estorba
+      let bajando = false;
+      q.y = Math.max(q.y, h + 4);
+      for (let k = 0; k < 20; k++) {
+        const choca = puestas.find((r) => Math.abs(r.x - q.x) < (r.w + w) / 2 + 4 && q.y > r.y - r.h - 4 && q.y - h < r.y + 4);
+        if (!choca) break;
+        const arriba = choca.y - choca.h - 6;
+        if (!bajando && arriba - h >= 4) q.y = arriba;
+        else { bajando = true; q.y = choca.y + h + 6; }
+      }
+      q.y = Math.min(q.y, H() - 4); // ni por debajo del borde inferior
+      puestas.push({ x: q.x, y: q.y, w, h });
+      // Línea guía hasta la instalación cuando la etiqueta ha tenido que apartarse
+      q.el.style.setProperty('--abajo', Math.max(0, y0 - q.y) + 'px');
+      q.el.style.setProperty('--arriba', Math.max(0, q.y - h - y0) + 'px');
+    }
+    q.el.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)`;
+  });
+}
+
+// ── Ficha de la etapa y vuelo de cámara ──
+const ficha = document.getElementById('ficha');
+let actual = -1;
+function abrir(i, volar = true) {
+  actual = (i + ETAPAS.length) % ETAPAS.length;
+  const e = ETAPAS[actual];
+  document.getElementById('fPaso').textContent = e.paso;
+  document.getElementById('fTit').textContent = e.t;
+  document.getElementById('fTxt').textContent = e.txt;
+  document.getElementById('fDatos').innerHTML = e.d.map(([k, val, n]) => `<dt>${esc(k)}</dt><dd class="num ${n || ''}">${esc(val)}</dd>`).join('');
+  ficha.classList.remove('cerrada');
+  etqs.forEach(({ el }, k) => el.classList.toggle('on', k === actual));
+  if (e.fango && !verFango) alternar('fango');
+  if (volar) {
+    const obj = [e.p[0], e.p[1] - 2.5, e.p[2]], k = innerWidth < 700 ? 1.9 : 1.4; // algo más lejos para ver la etapa entera
+    volarA(e.cam.map((c, j) => obj[j] + (c - obj[j]) * k), obj);
+  }
+}
+function cerrar() { ficha.classList.add('cerrada'); actual = -1; etqs.forEach(({ el }) => el.classList.remove('on')); }
+let vuelo = null;
+function volarA(cam, obj, dur = 1.6) {
+  vuelo = { t0: performance.now(), dur, c0: camera.position.clone(), o0: controls.target.clone(), c1: new THREE.Vector3(...cam), o1: new THREE.Vector3(...obj) };
+}
+const suave = (x) => x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+
+// ── Controles de la barra ──
+let verAgua = true, verFango = true, pausa = false, tour = null;
+function alternar(l) {
+  if (l === 'agua') verAgua = !verAgua; else verFango = !verFango;
+  const on = l === 'agua' ? verAgua : verFango;
+  const b = document.getElementById(l === 'agua' ? 'bAgua' : 'bFango');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  sistemas.forEach((s) => { if (s.linea === l) s.pts.visible = on; });
+  scene.traverse((o) => { if (o.userData.linea === l) o.visible = on; });
+  [gEsp, gCen, gSil].forEach((g) => { if (l === 'fango') g.visible = verFango; });
+}
+document.getElementById('bAgua').onclick = () => alternar('agua');
+document.getElementById('bFango').onclick = () => alternar('fango');
+document.getElementById('bPausa').onclick = (ev) => { pausa = !pausa; ev.currentTarget.textContent = pausa ? '▶ Reanudar flujo' : '❚❚ Pausar flujo'; ev.currentTarget.setAttribute('aria-pressed', pausa); ev.currentTarget.classList.toggle('on', pausa); };
+document.getElementById('bVista').onclick = () => { pararTour(); cerrar(); volarA(VISTA.cam, VISTA.obj); };
+const bTour = document.getElementById('bTour');
+function pararTour() { if (tour) { clearInterval(tour); tour = null; bTour.textContent = '▶ Recorrido guiado'; bTour.classList.remove('on'); } }
+bTour.onclick = () => {
+  if (tour) { pararTour(); return; }
+  bTour.textContent = '■ Parar recorrido'; bTour.classList.add('on');
+  abrir(0);
+  tour = setInterval(() => { if (actual >= ETAPAS.length - 1) { pararTour(); cerrar(); volarA(VISTA.cam, VISTA.obj); } else abrir(actual + 1); }, 5200);
+};
+document.getElementById('fSig').onclick = () => { pararTour(); abrir(actual + 1); };
+document.getElementById('fAnt').onclick = () => { pararTour(); abrir(actual - 1); };
+document.getElementById('cerrar').onclick = () => { pararTour(); cerrar(); };
+capa.addEventListener('click', (ev) => { const el = ev.target.closest('.etq'); if (el && EMBED) { avisarApp(el.dataset.id); return; } if (el) { pararTour(); abrir(ETAPAS.findIndex((e) => e.id === el.dataset.id)); } });
+capa.addEventListener('keydown', (ev) => { const el = ev.target.closest('.etq'); if (el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); pararTour(); abrir(ETAPAS.findIndex((e) => e.id === el.dataset.id)); } });
+addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { pararTour(); cerrar(); } });
+
+// Pulsar sobre una instalación de la maqueta (sin confundirlo con arrastrar para girar)
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let abajo = null;
+renderer.domElement.addEventListener('pointerdown', (ev) => { abajo = [ev.clientX, ev.clientY]; controls.autoRotate = false; });
+renderer.domElement.addEventListener('pointerup', (ev) => {
+  if (!abajo || Math.hypot(ev.clientX - abajo[0], ev.clientY - abajo[1]) > 5) return;
+  ptr.set((ev.clientX / W()) * 2 - 1, -(ev.clientY / H()) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(clic.filter((m) => m.visible && m.parent.visible), false)[0];
+  if (hit && EMBED) { avisarApp(hit.object.userData.etapa); return; }
+  if (hit) { pararTour(); abrir(ETAPAS.findIndex((e) => e.id === hit.object.userData.etapa)); }
+});
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  ptr.set((ev.clientX / W()) * 2 - 1, -(ev.clientY / H()) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  renderer.domElement.style.cursor = ray.intersectObjects(clic, false).length ? 'pointer' : 'grab';
+});
+
+addEventListener('resize', () => { camera.aspect = W() / H(); camera.fov = W() < H() ? 62 : 42; camera.updateProjectionMatrix(); renderer.setSize(W(), H()); if (EMBED) encuadrar(); });
+
+// ── Modo integrado: encuadre fijo de todo el sistema, datos reales desde la app ──
+function avisarApp(id) { if (id && parent !== window) parent.postMessage({ tipo: 'sgi-etapa', id }, location.origin); }
+// Coloca la cámara para que quepa entera la parcela (muro, playa y arranque del emisario) sin tener que hacer zoom
+function encuadrar() {
+  const caja = [[-46.5, 30], [0, 6], [-11.8, 19.3]];
+  const centro = new THREE.Vector3((caja[0][0] + caja[0][1]) / 2, 0, (caja[2][0] + caja[2][1]) / 2);
+  const dir = new THREE.Vector3(0, 1.25, 1).normalize();
+  const esquinas = [];
+  caja[0].forEach((x) => caja[1].forEach((y) => caja[2].forEach((z) => esquinas.push(new THREE.Vector3(x, y, z)))));
+  const cabe = (d) => {
+    camera.position.copy(centro).addScaledVector(dir, d); camera.lookAt(centro); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    return esquinas.every((p) => { tmp.copy(p).project(camera); return Math.abs(tmp.x) < 0.98 && tmp.y > -0.97 && tmp.y < 0.66; });
+  };
+  let a = 10, b = 400;
+  for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (cabe(m)) b = m; else a = m; }
+  cabe(b); controls.target.copy(centro); controls.update();
+}
+const NIVELES = { ok: 'ok', warn: 'warn', bad: 'bad' };
+function pintarEtiquetas(lista) {
+  const porId = Object.fromEntries((lista || []).map((x) => [x.id, x]));
+  etqs.forEach(({ e, el }) => {
+    const x = porId[e.id], vals = (x && x.valores) || [];
+    el.className = 'etq' + (e.fango ? ' fango' : '') + (vals.length ? '' : ' solo') + (x && NIVELES[x.nivel] ? ' n-' + x.nivel : '');
+    el.innerHTML = `<b>${esc(e.et || e.t)}</b>${vals.length ? `<span>${vals.map(([k, v, n]) => `<i>${esc(k)} <em class="num ${NIVELES[n] || ''}">${esc(v)}</em></i>`).join('')}</span>` : ''}`;
+  });
+}
+if (EMBED) {
+  controls.enabled = false; // vista fija: sin girar ni hacer zoom
+  gInd.visible = false;     // sin el polígono de alrededor: solo la planta, para verla grande
+  encuadrar();
+  pintarEtiquetas([]);
+  addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin || !ev.data) return;
+    if (ev.data.tipo === 'sgi-datos') pintarEtiquetas(ev.data.etiquetas);
+    if (ev.data.tipo === 'sgi-modo') document.body.classList.toggle('grande', !!ev.data.grande);
+  });
+  if (parent !== window) parent.postMessage({ tipo: 'sgi-listo' }, location.origin);
+}
+
+// ── Bucle de animación ──
+const reloj = new THREE.Clock();
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tiempo = 0, cuadro = 0, lentos = 0, ligero = false;
+function bucle() {
+  const dt = Math.min(reloj.getDelta(), 0.05);
+  if (++cuadro % 6 === 0) renderer.shadowMap.needsUpdate = true;
+  // Modo ligero automático: si el equipo va lento, baja la resolución y quita las sombras
+  if (!ligero && cuadro > 60) {
+    lentos = dt > 0.04 ? lentos + 1 : Math.max(0, lentos - 1);
+    if (lentos > 45) {
+      ligero = true; renderer.setPixelRatio(1); renderer.setSize(W(), H()); renderer.shadowMap.enabled = false;
+      scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    }
+  }
+  if (!pausa && !quieto) {
+    tiempo += dt;
+    moverParticulas(dt, tiempo);
+    rasqueta.rotation.y -= dt * 0.12;
+    rasEsp.rotation.y += dt * 0.25;
+    tambor.rotation.x += dt * 6;
+          helices.forEach((h) => { h.rotation.x += dt * 5 * h.userData.dir; });
+      tamices.forEach((t) => { t.rotation.x += dt * 0.8; });
+      ventiladores.forEach((f) => { f.rotation.z += dt * 12; });
+    puente.position.x = -18.2 + Math.sin(tiempo * 0.22) * 2.5; // ida y vuelta del puente
+    rastrillos.forEach((r, k) => { r.position.y = 0.3 + ((tiempo * 0.3 + k * 0.5) % 1) * 3.5; }); // rastrillos de las rejas automáticas
+    peine.position.y = 1.4 + Math.sin(tiempo * 0.6) * 1.2;      // peine de la reja sube y baja
+    lamRx.position.y = 4 * 0.86 + Math.sin(tiempo * 1.7) * 0.02;
+    camion.position.x = 20.4 + Math.sin(tiempo * 0.15) * 0.02;
+    { const p = geoMar.attributes.position; for (let i = 0; i < p.count; i++) { const bx = baseMar[i * 3], bz = baseMar[i * 3 + 2]; p.array[i * 3 + 1] = Math.sin(bx * 0.22 + tiempo * 1.3) * 0.09 + Math.sin(bz * 0.35 - tiempo * 0.8) * 0.05; } p.needsUpdate = true; geoMar.computeVertexNormals(); }
+    espuma.material.opacity = 0.2 + Math.sin(tiempo * 1.3) * 0.12; espuma.position.x = 37.8 + Math.sin(tiempo * 1.3) * 0.35;
+  }
+  if (vuelo) {
+    vuelo.t = (performance.now() - vuelo.t0) / 1000 / vuelo.dur;
+    const k = suave(Math.min(1, vuelo.t));
+    camera.position.lerpVectors(vuelo.c0, vuelo.c1, k);
+    controls.target.lerpVectors(vuelo.o0, vuelo.o1, k);
+    if (vuelo.t >= 1) vuelo = null;
+  }
+  controls.update();
+  cielo.position.copy(camera.position);
+  renderer.render(scene, camera);
+  colocarEtiquetas();
+  requestAnimationFrame(bucle);
+}
+moverParticulas(0, 0);
+bucle();
+window.__escena = { abrir, volarA, pintarEtiquetas: EMBED ? pintarEtiquetas : null };
+}
+}
+</script>
+</body>
+</html>
