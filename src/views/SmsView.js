@@ -59,7 +59,7 @@ export class SmsView extends View {
               const g = guardados[l.id]?.[c.k];
               const editado = v != null && v !== '' && g != null && Number(v) !== Number(g);
               return `<label class="sms-row"><span>${c.etiqueta}${c.u ? ` <em>${c.u}</em>` : ''}${editado ? ` <i class="tag warn plain" title="Dato guardado: ${num(g, 2)}">editado</i>` : ''}</span>
-                <input class="input" inputmode="decimal" data-linea="${e(l.id)}" data-v="${c.k}" value="${v == null ? '' : String(v).replace('.', ',')}" placeholder="0"></label>`;
+                <input class="input" inputmode="decimal" data-linea="${e(l.id)}" data-v="${c.k}" value="${v == null || v === '' ? '' : c.dec === 0 && Number.isFinite(Number(v)) ? Math.round(Number(v)) : String(v).replace('.', ',')}" placeholder="0"></label>`;
             }).join('')}`).join('')}
           </div>
           <div class="sms-bubble" data-bubble="${e(l.id)}">${e(textos[l.id])}</div>
@@ -79,7 +79,7 @@ export class SmsView extends View {
     if (!items.length) { box.innerHTML = vacio('message', 'Sin partes guardados', 'Pulsa «Guardar parte» para guardar el del día.'); return; }
     box.innerHTML = `<div class="table-wrap tall" style="max-height:420px"><table class="t"><thead><tr><th>Fecha</th>${lineas.map((l) => `<th class="num">Q entrada ${e(l.nombre)}</th>`).join('')}<th>Guardado por</th><th></th></tr></thead><tbody>
       ${items.map((p) => `<tr data-f="${e(p.fecha)}"><td class="nowrap"><button class="btn btn-ghost btn-sm" data-hist="abrir">${fechaCorta(p.fecha)}</button></td>
-        ${lineas.map((l) => `<td class="num">${numSms(p.lineas?.[l.id]?.valores?.q_ent)}</td>`).join('')}
+        ${lineas.map((l) => `<td class="num">${numSms(p.lineas?.[l.id]?.valores?.q_ent, 0)}</td>`).join('')}
         <td class="muted">${e(p.guardadoPor?.nombre || '')}</td>
         <td class="acts">${lineas.filter((l) => p.lineas?.[l.id]).map((l) => `<button class="btn btn-ghost btn-sm" data-hist="copiar" data-linea="${e(l.id)}">${icon('doc', 13)} ${e(l.nombre)}</button>`).join(' ')}
           ${puedeBorrar ? `<button class="icon-btn sm" data-hist="borrar" title="Eliminar">${icon('trash', 15)}</button>` : ''}</td></tr>`).join('')}
