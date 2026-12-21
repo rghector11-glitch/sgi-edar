@@ -164,7 +164,7 @@ else {
 document.getElementById('cargando').remove();
 const W = () => cont.clientWidth, H = () => cont.clientHeight;
 const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 1.5, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(EMBED ? 1 : Math.min(devicePixelRatio, 1.5)); // en la Sala de control, resolución normal: se ve igual de lejos y pesa mucho menos
 renderer.setSize(W(), H());
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -832,12 +832,17 @@ if (EMBED) {
 const reloj = new THREE.Clock();
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let tiempo = 0, cuadro = 0, lentos = 0, ligero = false;
-function bucle() {
+let ultimo = 0;
+function bucle(ahora = 0) {
+  // En la Sala de control la vista es fija: basta con unos 24 fotogramas por segundo (la mitad o menos de trabajo)
+  if (EMBED && ahora - ultimo < 1000 / 24) { requestAnimationFrame(bucle); return; }
+  ultimo = ahora;
   const dt = Math.min(reloj.getDelta(), 0.05);
-  if (++cuadro % 6 === 0) renderer.shadowMap.needsUpdate = true;
+  if (EMBED ? cuadro === 1 : ++cuadro % 6 === 0) renderer.shadowMap.needsUpdate = true; // con cámara fija, las sombras se calculan una vez
+  if (EMBED) cuadro++;
   // Modo ligero automático: si el equipo va lento, baja la resolución y quita las sombras
   if (!ligero && cuadro > 60) {
-    lentos = dt > 0.04 ? lentos + 1 : Math.max(0, lentos - 1);
+    lentos = dt > (EMBED ? 0.07 : 0.04) ? lentos + 1 : Math.max(0, lentos - 1);
     if (lentos > 45) {
       ligero = true; renderer.setPixelRatio(1); renderer.setSize(W(), H()); renderer.shadowMap.enabled = false;
       scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
